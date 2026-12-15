@@ -23,6 +23,7 @@ function filterBar(root) {
       ['APLICADA,PRUEBA_TECNICA,ENTREVISTA,OFERTA', 'En proceso'],
       ['CONTRATADO', 'Contratado'],
       ['DESCARTADA', 'Descartadas'],
+      ['CADUCADA', 'Ya no existen'],
     ], 'Estado'),
     select('perfil', [['', 'Todas'], ...PROFILES.map(p => [p, label(p)])], 'Categoría'),
     select('ventasEnFrio', [['INCLUIR', 'Mostrar'], ['EXCLUIR', 'Ocultar'], ['SOLO', 'Solo ventas en frío']], 'Ventas en frío'),

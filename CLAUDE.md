@@ -18,7 +18,7 @@ Flujo estricto:
 3. Clasificar categoría (`DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`; solo se procesan las activas), detectar idioma (`ES`, `EN`) y asignar uno de los PDFs estáticos.
 4. Calcular puntuación de compatibilidad (`0–100 %`) con desglose transparente.
 5. Guardar en base de datos sin sobrescribir históricos (`DETECTADA` o `LISTA_PARA_REVISAR` si ≥ 90 %).
-6. Mostrar en el Dashboard para revisión humana (`APLICADA`, `DESCARTADA`, `PRUEBA_TECNICA`, `ENTREVISTA`, `OFERTA`, `CONTRATADO`).
+6. Mostrar en el Dashboard para revisión humana (`APLICADA`, `DESCARTADA`, `PRUEBA_TECNICA`, `ENTREVISTA`, `OFERTA`, `CONTRATADO`, `CADUCADA`).
 
 ## 2. Reglas Estrictas (PROHIBIDO VIOLAR)
 1. **Control humano en envíos:** NUNCA enviar candidaturas automáticamente ni intentar evadir CAPTCHAs o protecciones anti-bot. El sistema prepara el paquete y espera confirmación explícita del usuario.
@@ -67,7 +67,7 @@ Flujo estricto:
 - `desglose_score` (JSONB NOT NULL)
 - `probabilidad_llamada` (VARCHAR NOT NULL) — `ALTA`, `MEDIA`, `BAJA`
 - `borrador_presentacion` (TEXT)
-- `estado` (VARCHAR NOT NULL DEFAULT 'DETECTADA') — `DETECTADA`, `LISTA_PARA_REVISAR`, `APLICADA`, `PRUEBA_TECNICA`, `ENTREVISTA`, `OFERTA`, `CONTRATADO`, `DESCARTADA`
+- `estado` (VARCHAR NOT NULL DEFAULT 'DETECTADA') — `DETECTADA`, `LISTA_PARA_REVISAR`, `APLICADA`, `PRUEBA_TECNICA`, `ENTREVISTA`, `OFERTA`, `CONTRATADO`, `DESCARTADA`, `CADUCADA` (la oferta o su página ya no existen)
 - `motivo_descarte` (TEXT, nullable)
 - `fecha_publicacion` (DATE, nullable)
 - `fecha_deteccion` (TIMESTAMP NOT NULL DEFAULT NOW())
