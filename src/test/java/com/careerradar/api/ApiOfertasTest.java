@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -205,6 +206,75 @@ class ApiOfertasTest extends PruebaApi {
             getUrl("/api/ofertas/cola?nivel=EXPERTO").andExpect(status().isBadRequest());
             // Only a view filter: nothing is deleted.
             assertThat(contar("ofertas")).isEqualTo(3);
+        }
+    }
+
+    @Nested
+    class SortAndSearch {
+
+        private long first, second, third;
+
+        @BeforeEach
+        void threeOffers() throws Exception {
+            first = crear(ofertaIdeal("https://x.com/a"));                                     // highest score, added first
+            second = crear(oferta("https://x.com/b", "Compañía Ñandú", "Desarrollador Java",
+                    "Java en Barcelona", "Barcelona"));
+            third = crear(oferta("https://x.com/c", "Remota SL", "Senior Java Developer 100% remoto",
+                    "Java. Remoto desde cualquier país. Más de 5 años de experiencia.", "Remote"));
+            jdbc.update("UPDATE ofertas SET fecha_publicacion = DATE '2026-12-01' WHERE id = ?", second);
+            jdbc.update("UPDATE ofertas SET fecha_publicacion = DATE '2026-11-01' WHERE id = ?", third);
+        }
+
+        private java.util.List<Long> ids(String query) throws Exception {
+            // get(URI) sends the query exactly as written (get(String) would encode the % signs a second time).
+            String body = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                    java.net.URI.create("/api/ofertas/cola" + query))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            return com.jayway.jsonpath.JsonPath.<java.util.List<Number>>read(body, "$[*].id").stream().map(Number::longValue).toList();
+        }
+
+        @Test
+        void sortsByScoreBothWays() throws Exception {
+            java.util.List<Long> best = ids("");
+            assertThat(best.getFirst()).isEqualTo(first);
+            assertThat(ids("?orden=SCORE_DESC")).isEqualTo(best);
+            assertThat(ids("?orden=SCORE_ASC")).isEqualTo(best.reversed());
+            java.util.List<Integer> scores = jdbc.queryForList("SELECT score_compatibilidad FROM ofertas WHERE id IN (?, ?, ?)"
+                    + " ORDER BY score_compatibilidad DESC", Integer.class, best.get(0), best.get(1), best.get(2));
+            assertThat(scores).isSortedAccordingTo(java.util.Comparator.reverseOrder());
+        }
+
+        @Test
+        void sortsByWhenTheyWereAddedOrPublished() throws Exception {
+            assertThat(ids("?orden=ADDED_NEWEST")).containsExactly(third, second, first);
+            assertThat(ids("?orden=ADDED_OLDEST")).containsExactly(first, second, third);
+            // Offers without a publication date go last.
+            assertThat(ids("?orden=PUBLISHED_NEWEST").subList(0, 2)).containsExactly(second, third);
+            getUrl("/api/ofertas/cola?orden=AL_AZAR").andExpect(status().isBadRequest());
+        }
+
+        @Test
+        void searchesTitleCompanyAndPortalIgnoringCaseAndAccents() throws Exception {
+            assertThat(ids("?texto=nandu")).containsExactly(second);
+            // As a parameter: the mock request would read non-ASCII characters in a raw query as ISO-8859-1.
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/ofertas/cola")
+                            .param("texto", "COMPAÑÍA java"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", hasSize(1)))
+                    .andExpect(jsonPath("$[0].id").value(second));
+            assertThat(ids("?texto=senior%20remoto")).containsExactly(third);
+            assertThat(ids("?texto=java")).hasSize(3);
+            // LIKE wildcards are plain characters, not "match anything".
+            assertThat(ids("?texto=%25")).containsExactly(third);   // only the "100%" title, not every offer
+            assertThat(ids("?texto=_")).isEmpty();
+        }
+
+        @Test
+        void filtersByWorkMode() throws Exception {
+            String mode = jdbc.queryForObject("SELECT modalidad FROM ofertas WHERE id = ?", String.class, third);
+            assertThat(mode).isEqualTo("REMOTO_INTERNACIONAL");
+            assertThat(ids("?modalidad=REMOTO_INTERNACIONAL")).containsExactly(third);
+            assertThat(ids("?modalidad=BARCELONA_PRESENCIAL,BARCELONA_HIBRIDO,REMOTO_ESPANA")).doesNotContain(third).hasSize(2);
+            getUrl("/api/ofertas/cola?modalidad=LUNA").andExpect(status().isBadRequest());
         }
     }
 

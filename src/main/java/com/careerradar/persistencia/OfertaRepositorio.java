@@ -119,7 +119,11 @@ public class OfertaRepositorio {
                 rs.getBoolean("es_venta_en_frio"), rs.getString("estado"), Filas.fechaHora(rs, "fecha_deteccion"));
     }
 
-    /** Cola de revisión: solo categorías activas, de mayor a menor puntuación. */
+    /** Letters with accents and their plain form, for the queue's text search (same length, letter by letter). */
+    private static final String ACCENTED = "áéíóúàèìòùäëïöüâêîôûñçÁÉÍÓÚÀÈÌÒÙÄËÏÖÜÂÊÎÔÛÑÇ";
+    private static final String PLAIN = "aeiouaeiouaeiouaeiouncAEIOUAEIOUAEIOUAEIOUNC";
+
+    /** Cola de revisión: solo categorías activas, en el orden pedido (por defecto, de mayor a menor puntuación). */
     public List<OfertaResumen> cola(FiltroCola f) {
         StringBuilder sql = new StringBuilder("SELECT " + COLUMNAS_RESUMEN + """
                 FROM ofertas o
@@ -137,12 +141,29 @@ public class OfertaRepositorio {
             sql.append(" AND o.nivel IN (:levels)");
             p.put("levels", f.levels().stream().map(Enum::name).toList());
         }
+        if (f.modalities() != null && !f.modalities().isEmpty()) {
+            sql.append(" AND o.modalidad IN (:modalities)");
+            p.put("modalities", f.modalities().stream().map(Enum::name).toList());
+        }
+        if (f.text() != null && !f.text().isBlank()) {
+            // Every word must appear in the title, company or portal; LIKE wildcards in the input are taken literally.
+            p.put("accented", ACCENTED);
+            p.put("plain", PLAIN);
+            String[] words = f.text().strip().toLowerCase().split("\\s+");
+            for (int i = 0; i < words.length && i < 8; i++) {
+                // Accents are removed before lower(), which then only has to handle ASCII (works in any DB locale).
+                sql.append(" AND lower(translate(o.titulo_puesto || ' ' || o.empresa || ' ' || o.portal_origen, :accented, :plain))"
+                        + " LIKE :word").append(i).append(" ESCAPE '\\'");
+                String plain = java.text.Normalizer.normalize(words[i], java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+                p.put("word" + i, "%" + plain.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
+            }
+        }
         switch (f.ventasEnFrio()) {
             case EXCLUIR -> sql.append(" AND NOT o.es_venta_en_frio");
             case SOLO -> sql.append(" AND o.es_venta_en_frio");
             case INCLUIR -> { }
         }
-        sql.append(" ORDER BY o.score_compatibilidad DESC, o.fecha_deteccion DESC, o.id DESC LIMIT :limite");
+        sql.append(" ORDER BY ").append((f.sort() == null ? FiltroCola.Sort.SCORE_DESC : f.sort()).orderBy).append(" LIMIT :limite");
         p.put("limite", f.limite());
         return jdbc.sql(sql.toString()).params(p).query((rs, n) -> resumen(rs)).list();
     }
