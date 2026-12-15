@@ -19,7 +19,12 @@ public enum SourceKind {
      * Get on Board public API (no key; its robots.txt allows search use). Keyword search with
      * no place parameter, mostly Latin America, so it is location-filtered like a company board.
      */
-    GETONBRD("Get on Board", CanalEnvio.PORTAL_INTERNO, false);
+    GETONBRD("Get on Board", CanalEnvio.PORTAL_INTERNO, false),
+    /**
+     * InfoJobs official API (https://developer.infojobs.net): free app credentials (client id and
+     * secret), never the candidate account's password. Keyword search plus a province.
+     */
+    INFOJOBS("InfoJobs", CanalEnvio.PORTAL_INTERNO, false);
 
     private final String portalName;
     private final CanalEnvio channel;
@@ -45,9 +50,9 @@ public enum SourceKind {
         return companyBoard;
     }
 
-    /** Only Adzuna and Jooble take a place in the query; the rest ignore the location column. */
+    /** Only Adzuna, Jooble and InfoJobs take a place in the query; the rest ignore the location column. */
     public boolean acceptsLocation() {
-        return this == ADZUNA || this == JOOBLE;
+        return this == ADZUNA || this == JOOBLE || this == INFOJOBS;
     }
 
     /**

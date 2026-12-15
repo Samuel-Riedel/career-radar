@@ -19,7 +19,7 @@ Stack: Java 21, Spring Boot 4, plain JDBC + PostgreSQL, and a framework-free HTM
 - **History is never lost** – offers cannot be deleted and every state change is stored; inserts are
   idempotent (URL and a normalised company + title + portal hash).
 - **Automatic search** – three times a day (8:00, 14:00, 20:00 Madrid time) and on demand. Only public or
-  official APIs: Adzuna and Jooble (free developer keys), the Get on Board public API (remote or
+  official APIs: InfoJobs, Adzuna and Jooble (free developer keys), the Get on Board public API (remote or
   Spain-based offers only) and the public job boards of companies on Greenhouse and Lever. It never logs in, never uses candidate accounts, never applies, sends an honest
   User-Agent, waits between requests and stops a source as soon as it answers 429/403. Sites whose
   `robots.txt` forbids automated access (e.g. Tecnoempleo's RSS) and LinkedIn/Indeed are not used.
@@ -40,7 +40,8 @@ Stack: Java 21, Spring Boot 4, plain JDBC + PostgreSQL, and a framework-free HTM
 2. Apply the schema once: `psql "$DATABASE_URL" -f db/schema.sql` (idempotent).
 3. Put the CV PDFs in `./cvs/` with the exact names listed in `CLAUDE.md` (they are git-ignored and never
    committed).
-4. Optional: put free API keys in `.env` (`ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `JOOBLE_API_KEY`); sources
+4. Optional: put free API keys in `.env` (`INFOJOBS_CLIENT_ID`, `INFOJOBS_CLIENT_SECRET`, `ADZUNA_APP_ID`,
+   `ADZUNA_APP_KEY`, `JOOBLE_API_KEY`); sources
    without a key are skipped.
 5. `./mvnw spring-boot:run` and open `http://127.0.0.1:8095/`, or run it in Docker with
    `docker compose up -d --build` (connects to an existing PostgreSQL container's network; see

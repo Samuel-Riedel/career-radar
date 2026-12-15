@@ -90,6 +90,6 @@ function newSourceForm(root) {
     }
   });
   return el('section', { className: 'panel' }, el('h3', { text: 'Añadir fuente' }),
-    el('p', { className: 'small muted', text: 'Adzuna y Jooble: palabras clave + lugar. Get on Board: palabras clave (guarda solo remoto o España). Greenhouse y Lever: el nombre del tablero público de una empresa (de su URL de empleo).' }),
+    el('p', { className: 'small muted', text: 'InfoJobs, Adzuna y Jooble: palabras clave + lugar (en InfoJobs, el nombre de la provincia). Get on Board: palabras clave (guarda solo remoto o España). Greenhouse y Lever: el nombre del tablero público de una empresa (de su URL de empleo).' }),
     form);
 }
