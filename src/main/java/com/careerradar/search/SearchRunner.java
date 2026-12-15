@@ -98,6 +98,13 @@ public class SearchRunner {
 
     private static final class SourceResult {
         int found, created, duplicates, excluded, skipped;
+        /** Why offers were excluded, with counts, for the source's last message. */
+        final java.util.Map<String, Integer> reasons = new java.util.TreeMap<>();
+
+        void exclude(String reason) {
+            excluded++;
+            reasons.merge(reason, 1, Integer::sum);
+        }
         boolean failed;
     }
 
@@ -130,24 +137,40 @@ public class SearchRunner {
             }
             r.found++;
             if (isBlocked(job.sourceDomain(), blockedDomains)) {
-                r.excluded++;
+                r.exclude("dominio bloqueado");
                 continue;
             }
-            switch (register(source, job)) {
+            ResultadoRegistro result = register(source, job);
+            switch (result == null ? null : result.resultado()) {
                 case CREADA -> r.created++;
                 case DUPLICADA -> r.duplicates++;
-                case EXCLUIDA -> r.excluded++;
+                case EXCLUIDA -> r.exclude(reason(result.motivos()));
                 case null -> r.skipped++;
             }
         }
-        String message = "%d encontradas, %d nuevas, %d ya estaban, %d descartadas por filtros%s".formatted(
-                r.found, r.created, r.duplicates, r.excluded,
+        String why = r.reasons.isEmpty() ? "" : r.reasons.entrySet().stream()
+                .map(e -> e.getKey() + " " + e.getValue()).collect(java.util.stream.Collectors.joining(", ", " (", ")"));
+        String message = "%d encontradas, %d nuevas, %d ya estaban, %d descartadas por filtros%s%s".formatted(
+                r.found, r.created, r.duplicates, r.excluded, why,
                 r.skipped > 0 ? ", %d fuera de zona o incompletas".formatted(r.skipped) : "");
         sources.recordRun(source.id(), "OK", message, r.found, r.created);
         return r;
     }
 
-    private ResultadoRegistro.Tipo register(JobSource source, FoundJob job) {
+    /** "SIN_PERFIL: ..." -> "sin categoría"; the first reason of an excluded offer, in a few words. */
+    static String reason(List<String> motivos) {
+        String first = motivos == null || motivos.isEmpty() ? "" : motivos.getFirst();
+        String code = first.contains(":") ? first.substring(0, first.indexOf(':')).strip() : first.strip();
+        return switch (code) {
+            case "SIN_PERFIL" -> "sin categoría";
+            case "CATEGORIA_INACTIVA" -> "categoría desactivada";
+            case "DOMINIO_BLOQUEADO" -> "dominio bloqueado";
+            case "" -> "otro motivo";
+            default -> code.toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
+        };
+    }
+
+    private ResultadoRegistro register(JobSource source, FoundJob job) {
         OfertaEntrada entry;
         try {
             entry = new OfertaEntrada(job.url(), source.kind().portalName(), job.company(), job.title(),
@@ -157,7 +180,7 @@ public class SearchRunner {
         }
         try {
             return offers.registrar(entry, new OfertaRepositorio.DatosEnvio(source.kind().channel().name(),
-                    job.applyUrl(), null, job.published())).resultado();
+                    job.applyUrl(), null, job.published()));
         } catch (RuntimeException e) {
             log.warn("Could not store offer {}: {}", job.url(), e.getMessage());
             return null;

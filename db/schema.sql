@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS ofertas (
     perfil_asignado        VARCHAR(20)   NOT NULL
         CONSTRAINT chk_ofertas_perfil CHECK (perfil_asignado IN ('DEV', 'IT', 'MOD_OPS', 'CALL_CENTER')),
     idioma                 VARCHAR(5)    NOT NULL
-        CONSTRAINT chk_ofertas_idioma CHECK (idioma IN ('ES', 'EN')),
+        CONSTRAINT chk_ofertas_idioma CHECK (idioma IN ('ES', 'EN', 'CA')),
     cv_archivo             VARCHAR(50)   NOT NULL,
     modalidad              VARCHAR(25)   NOT NULL
         CONSTRAINT chk_ofertas_modalidad
@@ -172,7 +172,12 @@ CREATE TABLE IF NOT EXISTS ofertas (
             ('MOD_OPS',     'ES', 'CV_ModOps_ES.pdf'),
             ('MOD_OPS',     'EN', 'CV_ModOps_EN.pdf'),
             ('CALL_CENTER', 'ES', 'CV_CallCenter_ES.pdf'),
-            ('CALL_CENTER', 'EN', 'CV_CallCenter_EN.pdf')
+            ('CALL_CENTER', 'EN', 'CV_CallCenter_EN.pdf'),
+            -- Catalan offers use the Spanish CV.
+            ('DEV',         'CA', 'CV_Dev_ES.pdf'),
+            ('IT',          'CA', 'CV_IT_ES.pdf'),
+            ('MOD_OPS',     'CA', 'CV_ModOps_ES.pdf'),
+            ('CALL_CENTER', 'CA', 'CV_CallCenter_ES.pdf')
         )
     ),
     -- Regla 7: sin salario explícito en la oferta no se guardan cifras.
@@ -214,6 +219,30 @@ CREATE TABLE IF NOT EXISTS historial_estados (
 );
 
 CREATE INDEX IF NOT EXISTS idx_historial_oferta ON historial_estados (oferta_id, cambiado_en);
+
+-- -----------------------------------------------------------------------------
+-- Idioma CA (2026-12-16): ofertas en catalán, con el CV en español.
+-- En bases creadas antes, amplía los CHECK (idempotente; no toca filas).
+-- -----------------------------------------------------------------------------
+ALTER TABLE ofertas DROP CONSTRAINT IF EXISTS chk_ofertas_idioma;
+ALTER TABLE ofertas ADD CONSTRAINT chk_ofertas_idioma CHECK (idioma IN ('ES', 'EN', 'CA'));
+ALTER TABLE ofertas DROP CONSTRAINT IF EXISTS chk_ofertas_cv_coherente;
+ALTER TABLE ofertas ADD CONSTRAINT chk_ofertas_cv_coherente CHECK (
+    (perfil_asignado, idioma, cv_archivo) IN (
+        ('DEV',         'ES', 'CV_Dev_ES.pdf'),
+        ('DEV',         'EN', 'CV_Dev_EN.pdf'),
+        ('IT',          'ES', 'CV_IT_ES.pdf'),
+        ('IT',          'EN', 'CV_IT_EN.pdf'),
+        ('MOD_OPS',     'ES', 'CV_ModOps_ES.pdf'),
+        ('MOD_OPS',     'EN', 'CV_ModOps_EN.pdf'),
+        ('CALL_CENTER', 'ES', 'CV_CallCenter_ES.pdf'),
+        ('CALL_CENTER', 'EN', 'CV_CallCenter_EN.pdf'),
+        ('DEV',         'CA', 'CV_Dev_ES.pdf'),
+        ('IT',          'CA', 'CV_IT_ES.pdf'),
+        ('MOD_OPS',     'CA', 'CV_ModOps_ES.pdf'),
+        ('CALL_CENTER', 'CA', 'CV_CallCenter_ES.pdf')
+    )
+);
 
 -- -----------------------------------------------------------------------------
 -- Estado CADUCADA (2026-12-15): la oferta o su página ya no existen.
@@ -317,6 +346,11 @@ INSERT INTO job_sources (kind, target, location) VALUES
     ('INFOJOBS', 'programador java', 'barcelona'),
     ('INFOJOBS', 'tecnico soporte informatico', 'barcelona'),
     ('INFOJOBS', 'java junior teletrabajo', NULL),
+    -- Searches in Catalan (2026-12-16). Not on Adzuna, to keep its small free quota.
+    ('JOOBLE', 'desenvolupador', 'Barcelona'),
+    ('JOOBLE', 'tecnic informatic', 'Barcelona'),
+    ('INFOJOBS', 'desenvolupador', 'barcelona'),
+    ('INFOJOBS', 'tecnic informatic', 'barcelona'),
     ('ASHBY', 'capchase', NULL),
     ('FEINA_ACTIVA', 'informat', 'Barcelona'),
     ('FEINA_ACTIVA', 'programador', 'Barcelona'),

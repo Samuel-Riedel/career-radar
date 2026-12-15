@@ -2,7 +2,7 @@
 
 const LABELS = {
   DEV: 'Desarrollo', IT: 'IT / Sistemas / QA', MOD_OPS: 'Moderación / OSINT', CALL_CENTER: 'Atención al cliente',
-  ES: 'Español', EN: 'Inglés',
+  ES: 'Español', EN: 'Inglés', CA: 'Catalán',
   BARCELONA_PRESENCIAL: 'Barcelona presencial', BARCELONA_HIBRIDO: 'Barcelona híbrido',
   REMOTO_ESPANA: 'Remoto (España)', REMOTO_INTERNACIONAL: 'Remoto internacional', OTRA: 'Otra ubicación',
   JUNIOR: 'Junior', ENTRY_LEVEL: 'Sin experiencia', MID: 'Mid', SENIOR: 'Senior', NO_ESPECIFICADO: 'No especificado',

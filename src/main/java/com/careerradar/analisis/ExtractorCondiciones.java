@@ -60,13 +60,16 @@ public class ExtractorCondiciones {
         if (Texto.contiene(sinSemi, "mid") || Texto.contiene(sinSemi, "mid level")
                 || Texto.contiene(sinSemi, "semisenior") || Texto.contiene(sinSemi, "ssr")
                 || (inTitle && (Texto.contiene(sinSemi, "intermediate") || Texto.contiene(sinSemi, "intermedio")
-                        || Texto.contiene(sinSemi, "intermedia")))) {
+                        || Texto.contiene(sinSemi, "intermedia") || Texto.contiene(sinSemi, "intermedi")))) {
             n.add(Nivel.MID);
         }
         if (Texto.contiene(sinSemi, "junior") || Texto.contiene(sinSemi, "jr")) {
             n.add(Nivel.JUNIOR);
         }
         if (Texto.contiene(sinSemi, "entry level") || Texto.contiene(sinSemi, "sin experiencia")
+                || Texto.contiene(sinSemi, "sense experiencia") || Texto.contiene(sinSemi, "no cal experiencia")
+                || Texto.contiene(sinSemi, "no es necessaria experiencia") || Texto.contiene(sinSemi, "recent titulat")
+                || Texto.contiene(sinSemi, "recent titulada") || Texto.contiene(sinSemi, "acabat de titular")
                 || Texto.contiene(sinSemi, "no experience required") || Texto.contiene(sinSemi, "trainee")
                 || Texto.contiene(sinSemi, "recien titulado") || Texto.contiene(sinSemi, "recien titulada")
                 || Texto.contiene(sinSemi, "graduate")) {
@@ -91,10 +94,10 @@ public class ExtractorCondiciones {
     // ---------------------------------------------------------- experiencia
 
     private static final Pattern ANOS_ANTES = Pattern.compile(
-            "(\\d{1,2})\\s*(?:\\+|-\\s*\\d{1,2}|a\\s+\\d{1,2}|to\\s+\\d{1,2})?\\s*(?:anos?|years?|yrs?)"
-                    + "(?:\\s+(?:de|of))?(?:\\s+\\w+)?\\s+(?:experiencia|experience)");
+            "(\\d{1,2})\\s*(?:\\+|-\\s*\\d{1,2}|a\\s+\\d{1,2}|to\\s+\\d{1,2})?\\s*(?:anos?|years?|yrs?|anys?)"
+                    + "(?:\\s+(?:de|of|d'|d))?(?:\\s+\\w+)?\\s*(?:experiencia|experience)");
     private static final Pattern ANOS_DESPUES = Pattern.compile(
-            "experiencia\\s+(?:minima\\s+|previa\\s+|demostrable\\s+)?(?:de\\s+)?(?:al menos\\s+|minimo\\s+)?(\\d{1,2})\\s*\\+?\\s*anos?\\b");
+            "experiencia\\s+(?:minima\\s+|previa\\s+|demostrable\\s+)?(?:de\\s+)?(?:al menos\\s+|minimo\\s+|almenys\\s+|minim\\s+)?(\\d{1,2})\\s*\\+?\\s*(?:anos?|anys?)\\b");
 
     /** Mínimo de años pedidos, o null si no se menciona. */
     static Integer anosExperiencia(String texto) {
@@ -115,28 +118,35 @@ public class ExtractorCondiciones {
 
     static TipoContrato contrato(String p) {
         Set<TipoContrato> t = EnumSet.noneOf(TipoContrato.class);
-        if (Texto.contiene(p, "fijo discontinuo")) {
+        if (Texto.contiene(p, "fijo discontinuo") || Texto.contiene(p, "fix discontinu")) {
             t.add(TipoContrato.FIJO_DISCONTINUO);
         }
         if (Texto.contiene(p, "indefinido") || Texto.contiene(p, "contrato indefinido")
+                || Texto.contiene(p, "indefinit") || Texto.contiene(p, "contracte estable")
+                || (Texto.contiene(p, "contracte fix") && !Texto.contiene(p, "contracte fix discontinu"))
                 || Texto.contiene(p, "permanent contract") || Texto.contiene(p, "contrato estable")
                 || (Texto.contiene(p, "contrato fijo") && !Texto.contiene(p, "contrato fijo discontinuo"))) {
             t.add(TipoContrato.INDEFINIDO);
         }
         if (Texto.contiene(p, "contrato temporal") || Texto.contiene(p, "duracion determinada")
                 || Texto.contiene(p, "obra y servicio") || Texto.contiene(p, "contrato de sustitucion")
-                || Texto.contiene(p, "temporary contract") || Texto.contiene(p, "fixed term")) {
+                || Texto.contiene(p, "temporary contract") || Texto.contiene(p, "fixed term")
+                || Texto.contiene(p, "contracte temporal") || Texto.contiene(p, "durada determinada")
+                || Texto.contiene(p, "contracte de substitucio")) {
             t.add(TipoContrato.TEMPORAL);
         }
         if (Texto.contiene(p, "contrato formativo") || Texto.contiene(p, "contrato en practicas")
-                || Texto.contiene(p, "formacion en alternancia")) {
+                || Texto.contiene(p, "formacion en alternancia") || Texto.contiene(p, "contracte formatiu")
+                || Texto.contiene(p, "contracte en practiques") || Texto.contiene(p, "formacio en alternanca")) {
             t.add(TipoContrato.FORMATIVO);
         }
         if (Texto.contiene(p, "practicas curriculares") || Texto.contiene(p, "convenio de practicas")
-                || Texto.contiene(p, "internship")) {
+                || Texto.contiene(p, "internship") || Texto.contiene(p, "practiques curriculars")
+                || Texto.contiene(p, "conveni de practiques")) {
             t.add(TipoContrato.PRACTICAS_CURRICULARES);
         }
         if (Texto.contiene(p, "autonomo") || Texto.contiene(p, "freelance") || Texto.contiene(p, "b2b")
+                || Texto.contiene(p, "autonom") || Texto.contiene(p, "contracte mercantil")
                 || Texto.contiene(p, "contractor")) {
             t.add(TipoContrato.AUTONOMO_B2B);
         }
@@ -147,12 +157,14 @@ public class ExtractorCondiciones {
 
     static TipoJornada jornada(String p) {
         boolean completa = Texto.contiene(p, "jornada completa") || Texto.contiene(p, "full time")
-                || Texto.contiene(p, "tiempo completo");
+                || Texto.contiene(p, "tiempo completo") || Texto.contiene(p, "temps complet");
         boolean parcial = Texto.contiene(p, "media jornada") || Texto.contiene(p, "jornada parcial")
                 || Texto.contiene(p, "part time") || Texto.contiene(p, "tiempo parcial")
-                || Texto.contiene(p, "completa o parcial") || Texto.contiene(p, "parcial o completa");
+                || Texto.contiene(p, "completa o parcial") || Texto.contiene(p, "parcial o completa")
+                || Texto.contiene(p, "mitja jornada") || Texto.contiene(p, "temps parcial");
         boolean turnos = Texto.contiene(p, "turnos rotativos") || Texto.contiene(p, "trabajo a turnos")
-                || Texto.contiene(p, "rotating shifts") || Texto.contiene(p, "shift work");
+                || Texto.contiene(p, "rotating shifts") || Texto.contiene(p, "shift work")
+                || Texto.contiene(p, "torns rotatius") || Texto.contiene(p, "treball a torns");
         boolean intensiva = Texto.contiene(p, "jornada intensiva");
 
         if (completa && parcial) {
@@ -174,9 +186,9 @@ public class ExtractorCondiciones {
     // ---------------------------------------------------------------- horas
 
     private static final Pattern HORAS = Pattern.compile(
-            "(\\d{2}(?:[.,]5)?)\\s*(?:h|horas|hours|hrs)\\.?\\s*(?:semanales|a la semana|por semana|/\\s*semana"
-                    + "|per week|a week|weekly|/\\s*week)");
-    private static final Pattern HORAS_JORNADA = Pattern.compile("jornada de (\\d{2}(?:[.,]5)?)\\s*(?:h|horas)\\b");
+            "(\\d{2}(?:[.,]5)?)\\s*(?:h|horas|hours|hrs|hores)\\.?\\s*(?:semanales|a la semana|por semana|/\\s*semana"
+                    + "|per week|a week|weekly|/\\s*week|setmanals|a la setmana|per setmana|/\\s*setmana)");
+    private static final Pattern HORAS_JORNADA = Pattern.compile("jornada de (\\d{2}(?:[.,]5)?)\\s*(?:h|horas|hores)\\b");
 
     static BigDecimal horas(String texto) {
         for (Pattern p : List.of(HORAS, HORAS_JORNADA)) {
@@ -203,8 +215,10 @@ public class ExtractorCondiciones {
     private static final String EUROS_MES = "€?\\s*(?<![\\d.,])(\\d{1,2}[.,]\\d{3}|\\d{3,5})(?!\\d)";
     private static final String SIMBOLO = "(?:€|eur\\b|euros\\b)";
     private static final String GUION = "\\s*(?:-|–|a|to|hasta)\\s*";
-    private static final String MARCA_ANUAL = "(?:€|eur\\b|euros\\b|brutos|bruto|anuales|al ano|/\\s*ano|per year|a year|gross)";
-    private static final String MARCA_MES = "\\s*(?:brutos?\\s*|gross\\s*)?(?:/\\s*mes\\b|al mes\\b|mensuales\\b|mensual\\b|per month\\b|a month\\b|/\\s*month\\b)";
+    private static final String MARCA_ANUAL = "(?:€|eur\\b|euros\\b|brutos|bruto|anuales|al ano|/\\s*ano|per year|a year|gross"
+            + "|bruts|brut\\b|anuals|a l.any|/\\s*any\\b)";
+    private static final String MARCA_MES = "\\s*(?:brutos?\\s*|bruts?\\s*|gross\\s*)?(?:/\\s*mes\\b|al mes\\b|mensuales\\b|mensual\\b|mensuals\\b"
+            + "|per month\\b|a month\\b|/\\s*month\\b)";
 
     /** "22.000 - 26.000 €", "€25,000 to €30,000". */
     private static final Pattern RANGO_EUROS = Pattern.compile(EUROS + "\\s*" + SIMBOLO + "?" + GUION + EUROS + "\\s*" + SIMBOLO + "?");
@@ -324,16 +338,22 @@ public class ExtractorCondiciones {
         boolean barcelona = Texto.contiene(ubicacion, "barcelona") || Texto.contiene(todo, "barcelona")
                 || Texto.contiene(todo, "bcn");
         boolean espana = Texto.contiene(ubicacion, "espana") || Texto.contiene(todo, "espana")
-                || Texto.contiene(todo, "spain");
+                || Texto.contiene(todo, "spain") || Texto.contiene(todo, "espanya")
+                || Texto.contiene(ubicacion, "catalunya") || Texto.contiene(ubicacion, "cataluna")
+                || Texto.contiene(todo, "catalunya") || Texto.contiene(todo, "cataluna");
         boolean hibrido = Texto.contieneAfirmativo(todo, "hibrido") || Texto.contieneAfirmativo(todo, "hibrida")
                 || Texto.contieneAfirmativo(todo, "hybrid") || Texto.contieneAfirmativo(todo, "teletrabajo parcial")
                 || Texto.contiene(todo, "dias de teletrabajo") || Texto.contiene(todo, "dia de teletrabajo")
                 || Texto.contiene(todo, "dias en remoto") || Texto.contiene(todo, "days remote")
                 || Texto.contiene(todo, "days from home") || Texto.contiene(todo, "dias en oficina")
-                || Texto.contiene(todo, "days in the office") || Texto.contiene(todo, "days in office");
+                || Texto.contiene(todo, "days in the office") || Texto.contiene(todo, "days in office")
+                || Texto.contieneAfirmativo(todo, "hibrid") || Texto.contieneAfirmativo(todo, "teletreball parcial")
+                || Texto.contiene(todo, "dies de teletreball") || Texto.contiene(todo, "dia de teletreball")
+                || Texto.contiene(todo, "dies a l oficina");
         boolean remoto = Texto.contieneAfirmativo(todo, "remoto") || Texto.contieneAfirmativo(todo, "remote")
                 || Texto.contieneAfirmativo(todo, "teletrabajo") || Texto.contieneAfirmativo(todo, "en remoto")
-                || Texto.contieneAfirmativo(todo, "full remote") || Texto.contieneAfirmativo(todo, "fully remote");
+                || Texto.contieneAfirmativo(todo, "full remote") || Texto.contieneAfirmativo(todo, "fully remote")
+                || Texto.contieneAfirmativo(todo, "teletreball") || Texto.contieneAfirmativo(todo, "en remot");
 
         if (hibrido) {
             return barcelona ? Modalidad.BARCELONA_HIBRIDO : Modalidad.OTRA;

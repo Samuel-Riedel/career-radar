@@ -12,7 +12,7 @@ Stack: Java 21, Spring Boot 4, plain JDBC + PostgreSQL, and a framework-free HTM
 
 - **Ingestion and filtering** – blocked domains (and their subdomains) are skipped; cold-sales roles are
   flagged, not hidden. Categories (`DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`) can be switched on and off.
-- **Classification** – category, language (ES/EN), work mode, level, contract, weekly hours, salary
+- **Classification** – category, language (ES/EN/CA; Catalan offers use the Spanish CV), work mode, level, contract, weekly hours, salary
   (monthly salaries annualised ×12, never estimated) and technologies.
 - **Compatibility score** – role 30, technologies 25, level 15, conditions 15, location and language 15.
   Offers scoring 90 or more go straight to the review queue.
