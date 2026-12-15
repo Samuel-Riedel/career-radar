@@ -271,7 +271,8 @@ CREATE TRIGGER trg_historial_sin_truncate
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS job_sources (
     id            SERIAL       PRIMARY KEY,
-    kind          VARCHAR(20)  NOT NULL CHECK (kind IN ('ADZUNA', 'JOOBLE', 'GREENHOUSE', 'LEVER')),
+    kind          VARCHAR(20)  NOT NULL
+        CONSTRAINT job_sources_kind_check CHECK (kind IN ('ADZUNA', 'JOOBLE', 'GREENHOUSE', 'LEVER', 'GETONBRD')),
     target        VARCHAR(200) NOT NULL CHECK (btrim(target) <> ''),
     location      VARCHAR(100),
     active        BOOLEAN      NOT NULL DEFAULT TRUE,
@@ -282,6 +283,11 @@ CREATE TABLE IF NOT EXISTS job_sources (
     last_found    INT,
     last_created  INT
 );
+
+-- Get on Board (2026-12-15): widen the kind CHECK on databases created before it (idempotent).
+ALTER TABLE job_sources DROP CONSTRAINT IF EXISTS job_sources_kind_check;
+ALTER TABLE job_sources ADD CONSTRAINT job_sources_kind_check
+    CHECK (kind IN ('ADZUNA', 'JOOBLE', 'GREENHOUSE', 'LEVER', 'GETONBRD'));
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_job_sources
     ON job_sources (kind, lower(btrim(target)), coalesce(lower(btrim(location)), ''));
@@ -303,7 +309,10 @@ INSERT INTO job_sources (kind, target, location) VALUES
     ('GREENHOUSE', 'typeform', NULL),
     ('GREENHOUSE', 'newrelic', NULL),
     ('GREENHOUSE', 'bitpanda', NULL),
-    ('LEVER', 'lodgify', NULL)
+    ('LEVER', 'lodgify', NULL),
+    ('GETONBRD', 'java', NULL),
+    ('GETONBRD', 'qa', NULL),
+    ('GETONBRD', 'soporte', NULL)
 ON CONFLICT DO NOTHING;
 
 COMMIT;

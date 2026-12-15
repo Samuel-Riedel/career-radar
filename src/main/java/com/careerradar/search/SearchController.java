@@ -49,7 +49,7 @@ public class SearchController {
             target = GreenhouseClient.slugOrInvalid(target);
         }
         String location = body.location() == null || body.location().isBlank() ? null : body.location().strip();
-        JobSource created = sources.create(body.kind(), target, body.kind().companyBoard() ? null : location)
+        JobSource created = sources.create(body.kind(), target, body.kind().acceptsLocation() ? location : null)
                 .orElseThrow(() -> new Conflicto("Esa fuente ya existe"));
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }

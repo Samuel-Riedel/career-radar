@@ -49,6 +49,17 @@ class SearchUnitTest {
     }
 
     @Test
+    void getOnBoardLocationSaysWhatKindOfRemote() {
+        var json = tools.jackson.databind.json.JsonMapper.builder().build();
+        assertThat(GetOnBoardClient.location(json.readTree("{\"remote\": true, \"remote_modality\": \"fully_remote\", \"countries\": [\"Remote\"]}")))
+                .isEqualTo("Remote (worldwide)");
+        assertThat(GetOnBoardClient.location(json.readTree("{\"remote\": true, \"remote_modality\": \"remote_local\", \"countries\": [\"Chile\"]}")))
+                .isEqualTo("Remote (local, company's country) - Chile");
+        assertThat(GetOnBoardClient.location(json.readTree("{\"remote\": false, \"countries\": [\"Spain\"]}"))).isEqualTo("Spain");
+        assertThat(GetOnBoardClient.location(json.readTree("{\"remote\": false, \"countries\": []}"))).isNull();
+    }
+
+    @Test
     void datesFromTheApis() {
         assertThat(Dates.iso("2026-12-10T23:30:00Z")).hasToString("2026-12-11");
         assertThat(Dates.iso("2026-12-10")).hasToString("2026-12-10");

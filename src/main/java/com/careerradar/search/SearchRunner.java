@@ -124,7 +124,7 @@ public class SearchRunner {
         }
         List<String> blockedDomains = blocked.dominiosActivos();
         for (FoundJob job : jobs.stream().limit(MAX_PER_SOURCE).toList()) {
-            if (source.kind().companyBoard() && !LocationFilter.relevant(job.location())) {
+            if (source.kind().filtersByLocation() && !LocationFilter.relevant(job.location())) {
                 r.skipped++;
                 continue;
             }

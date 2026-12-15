@@ -27,3 +27,8 @@ hs_err_pid*
 .project
 .settings/
 .DS_Store
+
+# Editor swap files (vim leaves .env.swp next to .env while it is open: may hold keys)
+*.swp
+*.swo
+*~

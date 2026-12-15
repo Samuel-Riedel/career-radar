@@ -31,6 +31,7 @@ class SearchApiTest extends PruebaApi {
         r.add("career-radar.search.jooble.api-key", () -> "test-jooble-key");
         r.add("career-radar.search.greenhouse.base-url", () -> url);
         r.add("career-radar.search.lever.base-url", () -> url);
+        r.add("career-radar.search.getonbrd.base-url", () -> url);
     }
 
     /** Only the test sources are active: the real seeded ones must never be called from tests. */
@@ -51,7 +52,7 @@ class SearchApiTest extends PruebaApi {
 
     @Test
     void seededSourcesExistButTestsNeverCallThem() throws Exception {
-        getUrl("/api/search/sources").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(17)));
+        getUrl("/api/search/sources").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(20)));
     }
 
     @Test
@@ -85,6 +86,32 @@ class SearchApiTest extends PruebaApi {
 
         assertThat(jdbc.queryForList("SELECT last_status FROM job_sources WHERE active", String.class)).containsOnly("OK");
         assertThat(FakeJobApis.INSTANCE.requests).allMatch(r -> r.contains("UA=career-radar/"));
+    }
+
+    @Test
+    void getOnBoardKeepsRemoteOrSpainAndReadsItsSeniority() {
+        onlySources("GETONBRD", "qa", null);
+
+        SearchRunner.Summary s = runner.runAll();
+
+        assertThat(s.created()).isEqualTo(1);
+        assertThat(s.skipped()).isEqualTo(1);              // on-site in Santiago de Chile
+        Map<String, Object> o = jdbc.queryForMap("SELECT * FROM ofertas");
+        assertThat(o.get("portal_origen")).isEqualTo("Get on Board");
+        assertThat(o.get("empresa")).isEqualTo("Acme QA");
+        assertThat(o.get("url_oferta")).isEqualTo("https://www.getonbrd.com/jobs/qa-junior-acme-remote");
+        assertThat(o.get("perfil_asignado")).isEqualTo("IT");
+        assertThat(o.get("nivel")).isEqualTo("JUNIOR");    // from Get on Board's own seniority
+        assertThat(o.get("modalidad")).isEqualTo("REMOTO_INTERNACIONAL");
+        assertThat(o.get("salario_explicito")).isEqualTo(false); // structured USD numbers are not used
+        assertThat(o.get("fecha_publicacion")).hasToString("2025-12-10");
+    }
+
+    @Test
+    void getOnBoardSourcesIgnoreTheLocationField() throws Exception {
+        postJson("/api/search/sources", "{\"kind\": \"GETONBRD\", \"target\": \"java junior\", \"location\": \"Barcelona\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.location").isEmpty());
     }
 
     @Test
