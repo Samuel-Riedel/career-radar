@@ -3,8 +3,15 @@
 .env.*
 !.env.example
 
-# CVs personales (los 6 PDFs de ./cvs/ no van al repositorio)
-cvs/*.pdf
+# CVs personales: NUNCA al repositorio (es público).
+# Nada de la carpeta cvs/ se sube, sea PDF, Word u otro formato; solo .gitkeep para que exista.
+cvs/*
+!cvs/.gitkeep
+# Y por si un CV acaba fuera de cvs/ por error:
+CV_*.pdf
+CV_*.docx
+*CV*.pdf
+*cv*.pdf
 
 # Maven / Java
 target/
