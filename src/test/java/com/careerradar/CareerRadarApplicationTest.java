@@ -1,0 +1,22 @@
+package com.careerradar;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import com.careerradar.cv.ComprobacionCvsAlArrancar;
+
+@SpringBootTest(properties = "career-radar.cvs.dir=target/cvs-de-prueba-inexistente")
+class CareerRadarApplicationTest {
+
+    @Autowired
+    ComprobacionCvsAlArrancar comprobacion;
+
+    @Test
+    void arrancaAunqueFaltenCvsYLosRevisa() {
+        assertThat(comprobacion.ultimoResultado()).isNotNull();
+        assertThat(comprobacion.ultimoResultado().cvsConProblema()).hasSize(6);
+    }
+}
