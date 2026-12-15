@@ -12,7 +12,7 @@ const LABELS = {
   PORTAL_INTERNO: 'Portal (botón aplicar)', ATS_EXTERNO: 'ATS externo', EMAIL_DIRECTO: 'Email directo', FORMULARIO_WEB: 'Formulario web',
   ALTA: 'Alta', MEDIA: 'Media', BAJA: 'Baja',
   DETECTADA: 'Detectada', LISTA_PARA_REVISAR: 'Lista para revisar', APLICADA: 'Aplicada', PRUEBA_TECNICA: 'Prueba técnica',
-  ENTREVISTA: 'Entrevista', OFERTA: 'Oferta', CONTRATADO: 'Contratado', DESCARTADA: 'Descartada',
+  ENTREVISTA: 'Entrevista', OFERTA: 'Oferta', CONTRATADO: 'Contratado', DESCARTADA: 'Descartada', CADUCADA: 'Ya no existe',
   PASSWORD: 'Contraseña (en el gestor)', GOOGLE_OAUTH: 'Google', GITHUB_OAUTH: 'GitHub', MAGIC_LINK: 'Enlace mágico',
   ANUAL: 'anual', MENSUAL: 'mensual ×12',
   UNDER_30: 'Menos de 30 h', FROM_30_TO_37: '30 a 37 h', FROM_37_5_TO_40: '37,5 a 40 h', OVER_40: 'Más de 40 h', NOT_SPECIFIED: 'No especificadas',
@@ -26,7 +26,7 @@ const LABELS = {
 export const label = key => LABELS[key] ?? key ?? '—';
 
 /** States the user can move an offer to (the system never moves it to APLICADA by itself). */
-export const STATES = ['DETECTADA', 'LISTA_PARA_REVISAR', 'APLICADA', 'PRUEBA_TECNICA', 'ENTREVISTA', 'OFERTA', 'CONTRATADO', 'DESCARTADA'];
+export const STATES = ['DETECTADA', 'LISTA_PARA_REVISAR', 'APLICADA', 'PRUEBA_TECNICA', 'ENTREVISTA', 'OFERTA', 'CONTRATADO', 'DESCARTADA', 'CADUCADA'];
 export const PROFILES = ['DEV', 'IT', 'MOD_OPS', 'CALL_CENTER'];
 export const SOURCE_KINDS = ['ADZUNA', 'JOOBLE', 'GREENHOUSE', 'LEVER'];
 export const ACCESS_METHODS = ['PASSWORD', 'GOOGLE_OAUTH', 'GITHUB_OAUTH', 'MAGIC_LINK'];

@@ -93,6 +93,25 @@ class SchemaSqlTest {
     }
 
     @Test
+    void reapplyingTheSchemaAddsCaducadaToAnOlderDatabase() throws Exception {
+        // A database created before CADUCADA existed: the old CHECKs without it.
+        sql("ALTER TABLE ofertas DROP CONSTRAINT chk_ofertas_estado");
+        sql("""
+                ALTER TABLE ofertas ADD CONSTRAINT chk_ofertas_estado CHECK (estado IN ('DETECTADA', 'LISTA_PARA_REVISAR',
+                    'APLICADA', 'PRUEBA_TECNICA', 'ENTREVISTA', 'OFERTA', 'CONTRATADO', 'DESCARTADA'))
+                """);
+        sql(oferta("https://a/1", "Acme", "Backend Junior"));
+        assertThatThrownBy(() -> sql("UPDATE ofertas SET estado = 'CADUCADA'")).isInstanceOf(SQLException.class);
+
+        sql(schemaSql);
+        sql("SET search_path TO career_radar");
+        sql("UPDATE ofertas SET estado = 'CADUCADA'");
+        sql("INSERT INTO historial_estados (oferta_id, estado_anterior, estado_nuevo) SELECT id, 'DETECTADA', 'CADUCADA' FROM ofertas");
+        assertThat(contar("ofertas")).isEqualTo(1);
+        assertThatThrownBy(() -> sql("UPDATE ofertas SET estado = 'INVENTADO'")).isInstanceOf(SQLException.class);
+    }
+
+    @Test
     void insertaOfertaValidaConValoresPorDefecto() throws Exception {
         sql(oferta("https://a/1", "Acme", "Backend Junior"));
         try (Statement st = con.createStatement();

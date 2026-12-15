@@ -210,6 +210,27 @@ class ApiOfertasTest extends PruebaApi {
         }
 
         @Test
+        void anOfferThatNoLongerExistsIsMarkedCaducada() throws Exception {
+            long id = crear(ofertaIdeal("https://x.com/1"));
+            patchJson("/api/ofertas/" + id + "/estado", "{\"estado\": \"APLICADA\"}").andExpect(status().isOk());
+            // The discard reason belongs to DESCARTADA only.
+            patchJson("/api/ofertas/" + id + "/estado", "{\"estado\": \"CADUCADA\", \"motivoDescarte\": \"x\"}")
+                    .andExpect(status().isBadRequest());
+            patchJson("/api/ofertas/" + id + "/estado", "{\"estado\": \"CADUCADA\", \"comentario\": \"La página da 404\"}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.resumen.estado").value("CADUCADA"))
+                    .andExpect(jsonPath("$.fechaAplicacion").value(notNullValue()))
+                    .andExpect(jsonPath("$.historial[2].estadoAnterior").value("APLICADA"))
+                    .andExpect(jsonPath("$.historial[2].estadoNuevo").value("CADUCADA"))
+                    .andExpect(jsonPath("$.historial[2].comentario").value("La página da 404"));
+
+            // Out of the default queue, still kept, and listed with its own filter.
+            getUrl("/api/ofertas/cola").andExpect(jsonPath("$", hasSize(0)));
+            getUrl("/api/ofertas/cola?estado=CADUCADA").andExpect(jsonPath("$", hasSize(1)));
+            assertThat(contar("ofertas")).isEqualTo(1);
+        }
+
+        @Test
         void laFechaDeAplicacionNoSeSobrescribe() throws Exception {
             long id = crear(ofertaIdeal("https://x.com/1"));
             patchJson("/api/ofertas/" + id + "/estado", "{\"estado\": \"APLICADA\"}");
