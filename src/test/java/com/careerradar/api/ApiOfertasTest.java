@@ -1,0 +1,252 @@
+package com.careerradar.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+class ApiOfertasTest extends PruebaApi {
+
+    private long crear(String json) throws Exception {
+        String r = postJson("/api/ofertas", json).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return Long.parseLong(r.replaceAll(".*\"id\":(\\d+).*", "$1"));
+    }
+
+    /** La fila completa como texto, para comprobar que no cambia ni un campo. */
+    private String fila(long id) {
+        return jdbc.queryForObject("SELECT row_to_json(o)::text FROM ofertas o WHERE id = ?", String.class, id);
+    }
+
+    @Nested
+    class Registro {
+
+        @Test
+        void creaLaOfertaConSuHistorialInicial() throws Exception {
+            postJson("/api/ofertas", ofertaIdeal("https://www.infojobs.net/oferta/1"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.resultado").value("CREADA"))
+                    .andExpect(jsonPath("$.estado").value("LISTA_PARA_REVISAR"))
+                    .andExpect(jsonPath("$.score").value(100))
+                    .andExpect(jsonPath("$.esVentaEnFrio").value(false));
+
+            long id = jdbc.queryForObject("SELECT id FROM ofertas", Long.class);
+            getUrl("/api/ofertas/" + id)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.resumen.cvArchivo").value("CV_Dev_ES.pdf"))
+                    .andExpect(jsonPath("$.resumen.tecnologias", hasSize(6)))
+                    .andExpect(jsonPath("$.resumen.salarioPeriodoOrigen").value("ANUAL"))
+                    .andExpect(jsonPath("$.desgloseScore.total").value(100))
+                    .andExpect(jsonPath("$.desgloseScore.componentes", hasSize(5)))
+                    .andExpect(jsonPath("$.historial", hasSize(1)))
+                    .andExpect(jsonPath("$.historial[0].estadoAnterior").value(nullValue()))
+                    .andExpect(jsonPath("$.historial[0].estadoNuevo").value("LISTA_PARA_REVISAR"));
+        }
+
+        @Test
+        void guardaLaUrlNormalizada() throws Exception {
+            crear(ofertaIdeal("https://WWW.InfoJobs.net/oferta/1/?utm_source=x#top"));
+            assertThat(jdbc.queryForObject("SELECT url_oferta FROM ofertas", String.class))
+                    .isEqualTo("https://www.infojobs.net/oferta/1");
+        }
+
+        @Test
+        void esIdempotenteYNoModificaLaExistente() throws Exception {
+            long id = crear(ofertaIdeal("https://www.infojobs.net/oferta/1"));
+            String antes = fila(id);
+
+            // Misma URL; misma URL con seguimiento; otra URL con misma empresa + título + portal.
+            for (String json : new String[] {
+                    ofertaIdeal("https://www.infojobs.net/oferta/1"),
+                    ofertaIdeal("https://www.infojobs.net/oferta/1?utm_campaign=z"),
+                    oferta("https://www.infojobs.net/oferta/999", " ACME ", "desarrollador/a backend java  junior",
+                            "Otra descripción distinta", "Madrid")}) {
+                postJson("/api/ofertas", json)
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.resultado").value("DUPLICADA"))
+                        .andExpect(jsonPath("$.id").value(id));
+            }
+            assertThat(contar("ofertas")).isEqualTo(1);
+            assertThat(contar("historial_estados")).isEqualTo(1);
+            assertThat(fila(id)).isEqualTo(antes);
+        }
+
+        @Test
+        void dominioBloqueadoNoSeGuarda() throws Exception {
+            postJson("/api/ofertas", ofertaIdeal("https://es.trabajo.org/oferta/1"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.resultado").value("EXCLUIDA"))
+                    .andExpect(jsonPath("$.id").value(nullValue()))
+                    .andExpect(jsonPath("$.motivos", contains("DOMINIO_BLOQUEADO: trabajo.org")));
+            assertThat(contar("ofertas")).isZero();
+        }
+
+        @Test
+        void callCenterDesactivadoNoSeGuarda() throws Exception {
+            postJson("/api/ofertas", oferta("https://x.com/1", "Acme", "Teleoperador/a", "Atención telefónica", "Barcelona"))
+                    .andExpect(jsonPath("$.resultado").value("EXCLUIDA"))
+                    .andExpect(jsonPath("$.motivos", contains("CATEGORIA_INACTIVA: CALL_CENTER")));
+        }
+
+        @Test
+        void ventaEnFrioSeGuardaMarcada() throws Exception {
+            postJson("/api/ofertas", oferta("https://x.com/1", "Acme", "Desarrollador Java Junior",
+                    "Java y SQL en Barcelona. Incluye algo de cold calling.", "Barcelona"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.esVentaEnFrio").value(true));
+            assertThat(jdbc.queryForObject("SELECT es_venta_en_frio FROM ofertas", Boolean.class)).isTrue();
+        }
+
+        @Test
+        void validaLaEntrada() throws Exception {
+            // Falta canalEnvio.
+            postJson("/api/ofertas", """
+                    {"url": "https://x.com/1", "portalOrigen": "InfoJobs", "empresa": "A", "titulo": "Desarrollador Java"}
+                    """).andExpect(status().isBadRequest());
+            // URL que no es http(s).
+            postJson("/api/ofertas", ofertaIdeal("ftp://x.com/1")).andExpect(status().isBadRequest());
+            // Campo desconocido.
+            postJson("/api/ofertas", ofertaIdeal("https://x.com/1").replace("{", "{\"inventado\": 1, "))
+                    .andExpect(status().isBadRequest());
+            // Cuenta de portal que no existe.
+            postJson("/api/ofertas", ofertaIdeal("https://x.com/1").replace("{", "{\"cuentaPortalId\": 99, "))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail", containsString("No existe la cuenta de portal 99")));
+            assertThat(contar("ofertas")).isZero();
+        }
+
+        @Test
+        void enlazaConUnaCuentaDePortal() throws Exception {
+            jdbc.update("""
+                    INSERT INTO cuentas_portales (portal, usuario_email, metodo_acceso, url_login, referencia_gestor_claves)
+                    VALUES ('InfoJobs', 'yo@example.com', 'PASSWORD', 'https://www.infojobs.net/login', 'Bitwarden - InfoJobs')
+                    """);
+            int cuenta = jdbc.queryForObject("SELECT id FROM cuentas_portales", Integer.class);
+            long id = crear(ofertaIdeal("https://x.com/1").replace("{", "{\"cuentaPortalId\": " + cuenta + ", "));
+            getUrl("/api/ofertas/" + id).andExpect(jsonPath("$.cuentaPortalId").value(cuenta));
+        }
+    }
+
+    @Nested
+    class Cola {
+
+        @Test
+        void ordenadaPorPuntuacionYConFiltros() throws Exception {
+            crear(oferta("https://x.com/medio", "B", "Desarrollador Java", "Java en Barcelona", "Barcelona"));
+            crear(ofertaIdeal("https://x.com/ideal"));
+            crear(oferta("https://x.com/frio", "C", "Desarrollador Java Junior",
+                    "Java, SQL y Docker en Barcelona. Algo de televenta.", "Barcelona"));
+            crear(oferta("https://x.com/it", "D", "Técnico de Sistemas Junior", "Linux y redes en Barcelona", "Barcelona"));
+
+            getUrl("/api/ofertas/cola")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", hasSize(4)))
+                    .andExpect(jsonPath("$[0].urlOferta").value("https://x.com/ideal"));
+            String cola = getUrl("/api/ofertas/cola").andReturn().getResponse().getContentAsString();
+            assertThat(puntuaciones(cola)).isSortedAccordingTo((a, b) -> b - a);
+
+            getUrl("/api/ofertas/cola?ventasEnFrio=SOLO").andExpect(jsonPath("$[*].urlOferta", contains("https://x.com/frio")));
+            getUrl("/api/ofertas/cola?ventasEnFrio=EXCLUIR").andExpect(jsonPath("$", hasSize(3)));
+            getUrl("/api/ofertas/cola?perfil=IT").andExpect(jsonPath("$[*].urlOferta", contains("https://x.com/it")));
+            getUrl("/api/ofertas/cola?scoreMinimo=95").andExpect(jsonPath("$[*].urlOferta", contains("https://x.com/ideal")));
+            // "medio" no dice nivel: 83 puntos. Las otras tres son junior en Barcelona: 90 o más.
+            getUrl("/api/ofertas/cola?estado=DETECTADA").andExpect(jsonPath("$[*].urlOferta", contains("https://x.com/medio")));
+            getUrl("/api/ofertas/cola?estado=LISTA_PARA_REVISAR").andExpect(jsonPath("$", hasSize(3)));
+            getUrl("/api/ofertas/cola?limite=2").andExpect(jsonPath("$", hasSize(2)));
+        }
+
+        @Test
+        void soloMuestraCategoriasActivas() throws Exception {
+            crear(ofertaIdeal("https://x.com/dev"));
+            crear(oferta("https://x.com/it", "D", "Técnico de Sistemas Junior", "Linux y redes en Barcelona", "Barcelona"));
+            patchJson("/api/categorias/IT", "{\"activa\": false}").andExpect(status().isOk());
+            getUrl("/api/ofertas/cola").andExpect(jsonPath("$[*].urlOferta", contains("https://x.com/dev")));
+        }
+
+        @Test
+        void parametrosFueraDeRango() throws Exception {
+            getUrl("/api/ofertas/cola?limite=0").andExpect(status().isBadRequest());
+            getUrl("/api/ofertas/cola?scoreMinimo=101").andExpect(status().isBadRequest());
+            getUrl("/api/ofertas/cola?ventasEnFrio=QUIZAS").andExpect(status().isBadRequest());
+        }
+
+        private java.util.List<Integer> puntuaciones(String json) {
+            return java.util.regex.Pattern.compile("\"scoreCompatibilidad\":(\\d+)").matcher(json).results()
+                    .map(m -> Integer.parseInt(m.group(1))).toList();
+        }
+    }
+
+    @Nested
+    class CambioDeEstado {
+
+        @Test
+        void registraCadaCambioEnElHistorial() throws Exception {
+            long id = crear(ofertaIdeal("https://x.com/1"));
+
+            patchJson("/api/ofertas/" + id + "/estado", "{\"estado\": \"APLICADA\", \"comentario\": \"Enviada a mano\"}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.resumen.estado").value("APLICADA"))
+                    .andExpect(jsonPath("$.fechaAplicacion").value(notNullValue()))
+                    .andExpect(jsonPath("$.historial", hasSize(2)))
+                    .andExpect(jsonPath("$.historial[1].estadoAnterior").value("LISTA_PARA_REVISAR"))
+                    .andExpect(jsonPath("$.historial[1].estadoNuevo").value("APLICADA"))
+                    .andExpect(jsonPath("$.historial[1].comentario").value("Enviada a mano"));
+
+            patchJson("/api/ofertas/" + id + "/estado", "{\"estado\": \"ENTREVISTA\"}").andExpect(status().isOk());
+            patchJson("/api/ofertas/" + id + "/estado", "{\"estado\": \"DESCARTADA\", \"motivoDescarte\": \"No me convence\"}")
+                    .andExpect(jsonPath("$.motivoDescarte").value("No me convence"))
+                    .andExpect(jsonPath("$.historial", hasSize(4)));
+
+            // Ya no aparece en la cola por defecto, pero sigue guardada.
+            getUrl("/api/ofertas/cola").andExpect(jsonPath("$", hasSize(0)));
+            assertThat(contar("ofertas")).isEqualTo(1);
+        }
+
+        @Test
+        void laFechaDeAplicacionNoSeSobrescribe() throws Exception {
+            long id = crear(ofertaIdeal("https://x.com/1"));
+            patchJson("/api/ofertas/" + id + "/estado", "{\"estado\": \"APLICADA\"}");
+            Object primera = jdbc.queryForObject("SELECT fecha_aplicacion FROM ofertas", Object.class);
+            patchJson("/api/ofertas/" + id + "/estado", "{\"estado\": \"ENTREVISTA\"}");
+            patchJson("/api/ofertas/" + id + "/estado", "{\"estado\": \"APLICADA\"}");
+            assertThat(jdbc.queryForObject("SELECT fecha_aplicacion FROM ofertas", Object.class)).isEqualTo(primera);
+        }
+
+        @Test
+        void rechazaCambiosInvalidos() throws Exception {
+            long lista = crear(ofertaIdeal("https://x.com/1"));
+            long detectada = crear(oferta("https://x.com/2", "B", "Desarrollador Java", "Java en Barcelona", "Barcelona"));
+
+            patchJson("/api/ofertas/" + lista + "/estado", "{\"estado\": \"LISTA_PARA_REVISAR\"}")
+                    .andExpect(status().isConflict());
+            patchJson("/api/ofertas/" + detectada + "/estado", "{\"estado\": \"LISTA_PARA_REVISAR\"}")
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail", containsString(">= 90")));
+            patchJson("/api/ofertas/" + lista + "/estado", "{\"estado\": \"APLICADA\", \"motivoDescarte\": \"x\"}")
+                    .andExpect(status().isBadRequest());
+            patchJson("/api/ofertas/" + lista + "/estado", "{\"estado\": \"INVENTADO\"}").andExpect(status().isBadRequest());
+            patchJson("/api/ofertas/999/estado", "{\"estado\": \"APLICADA\"}").andExpect(status().isNotFound());
+
+            assertThat(contar("historial_estados")).isEqualTo(2);
+        }
+
+        @Test
+        void noSePuedeBorrarNada() throws Exception {
+            long id = crear(ofertaIdeal("https://x.com/1"));
+            mvc.perform(delete("/api/ofertas/" + id)).andExpect(status().isMethodNotAllowed());
+            assertThat(contar("ofertas")).isEqualTo(1);
+        }
+
+        @Test
+        void detalleDeOfertaInexistente() throws Exception {
+            getUrl("/api/ofertas/12345").andExpect(status().isNotFound());
+        }
+    }
+}

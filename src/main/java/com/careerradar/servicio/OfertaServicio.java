@@ -1,0 +1,100 @@
+package com.careerradar.servicio;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.careerradar.analisis.AnalizadorOfertas;
+import com.careerradar.analisis.CalculadoraCompatibilidad;
+import com.careerradar.analisis.OfertaAnalizada;
+import com.careerradar.analisis.OfertaEntrada;
+import com.careerradar.analisis.ResultadoAnalisis;
+import com.careerradar.dominio.EstadoOferta;
+import com.careerradar.persistencia.CuentaPortalRepositorio;
+import com.careerradar.persistencia.FiltroCola;
+import com.careerradar.persistencia.HistorialRepositorio;
+import com.careerradar.persistencia.OfertaDetalle;
+import com.careerradar.persistencia.OfertaRepositorio;
+import com.careerradar.persistencia.OfertaResumen;
+
+/**
+ * Registro idempotente, cola de revisión y cambios de estado.
+ * Nunca envía nada fuera: APLICADA solo deja constancia de que TÚ has aplicado.
+ */
+@Service
+public class OfertaServicio {
+
+    private final AnalizadorOfertas analizador;
+    private final OfertaRepositorio ofertas;
+    private final HistorialRepositorio historial;
+    private final CuentaPortalRepositorio cuentas;
+
+    public OfertaServicio(AnalizadorOfertas analizador, OfertaRepositorio ofertas, HistorialRepositorio historial,
+            CuentaPortalRepositorio cuentas) {
+        this.analizador = analizador;
+        this.ofertas = ofertas;
+        this.historial = historial;
+        this.cuentas = cuentas;
+    }
+
+    @Transactional
+    public ResultadoRegistro registrar(OfertaEntrada entrada, OfertaRepositorio.DatosEnvio envio) {
+        if (envio.cuentaPortalId() != null && !cuentas.existe(envio.cuentaPortalId())) {
+            throw new PeticionInvalida("No existe la cuenta de portal " + envio.cuentaPortalId());
+        }
+
+        ResultadoAnalisis analisis = analizador.analizar(entrada);
+        if (analisis.excluida()) {
+            return new ResultadoRegistro(ResultadoRegistro.Tipo.EXCLUIDA, null, null, null, null, analisis.motivosExclusion());
+        }
+        OfertaAnalizada a = analisis.oferta().orElseThrow();
+
+        Optional<Long> existente = ofertas.buscarDuplicado(a.urlNormalizada(), a.hashDedup());
+        if (existente.isPresent()) {
+            return duplicada(existente.get());
+        }
+        Optional<Long> id = ofertas.insertar(a, envio);
+        if (id.isEmpty()) {
+            // Otra petición la guardó entre la búsqueda y el INSERT.
+            return duplicada(ofertas.buscarDuplicado(a.urlNormalizada(), a.hashDedup()).orElseThrow());
+        }
+        historial.registrar(id.get(), null, a.estado(), "Alta automática con puntuación " + a.score());
+        return new ResultadoRegistro(ResultadoRegistro.Tipo.CREADA, id.get(), a.estado().name(), a.score(),
+                a.esVentaEnFrio(), List.of());
+    }
+
+    private static ResultadoRegistro duplicada(long id) {
+        return new ResultadoRegistro(ResultadoRegistro.Tipo.DUPLICADA, id, null, null, null,
+                List.of("Ya registrada (misma URL o misma empresa + título + portal): no se modifica"));
+    }
+
+    public List<OfertaResumen> cola(FiltroCola filtro) {
+        return ofertas.cola(filtro);
+    }
+
+    public OfertaDetalle detalle(long id) {
+        return ofertas.detalle(id, historial.deOferta(id))
+                .orElseThrow(() -> new NoEncontrado("No existe la oferta " + id));
+    }
+
+    /** Cambia el estado y deja la fila correspondiente en historial_estados, todo o nada. */
+    @Transactional
+    public OfertaDetalle cambiarEstado(long id, EstadoOferta nuevo, String comentario, String motivoDescarte) {
+        var actual = ofertas.bloquearParaCambio(id).orElseThrow(() -> new NoEncontrado("No existe la oferta " + id));
+        if (actual.estado() == nuevo) {
+            throw new Conflicto("La oferta " + id + " ya está en " + nuevo);
+        }
+        if (nuevo == EstadoOferta.LISTA_PARA_REVISAR && actual.score() < CalculadoraCompatibilidad.UMBRAL_REVISION) {
+            throw new Conflicto("LISTA_PARA_REVISAR requiere puntuación >= " + CalculadoraCompatibilidad.UMBRAL_REVISION
+                    + " (esta tiene " + actual.score() + ")");
+        }
+        if (motivoDescarte != null && nuevo != EstadoOferta.DESCARTADA) {
+            throw new PeticionInvalida("motivoDescarte solo se usa al pasar a DESCARTADA");
+        }
+        ofertas.cambiarEstado(id, nuevo, motivoDescarte);
+        historial.registrar(id, actual.estado(), nuevo, comentario);
+        return detalle(id);
+    }
+}
