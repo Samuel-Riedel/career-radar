@@ -1,0 +1,61 @@
+# Career Radar
+
+A personal job-search assistant: it collects job offers, filters and classifies them, scores how well each
+one fits (0–100 with a transparent breakdown) and shows them in a dashboard for review.
+
+**Nothing is ever sent automatically.** The system prepares everything (the right CV, the conditions, a draft)
+and a human confirms every application. It never generates or edits CVs: it only serves fixed PDF files.
+
+Stack: Java 21, Spring Boot 4, plain JDBC + PostgreSQL, and a framework-free HTML/CSS/JS dashboard.
+
+## Features
+
+- **Ingestion and filtering** – blocked domains (and their subdomains) are skipped; cold-sales roles are
+  flagged, not hidden. Categories (`DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`) can be switched on and off.
+- **Classification** – category, language (ES/EN), work mode, level, contract, weekly hours, salary
+  (monthly salaries annualised ×12, never estimated) and technologies.
+- **Compatibility score** – role 30, technologies 25, level 15, conditions 15, location and language 15.
+  Offers scoring 90 or more go straight to the review queue.
+- **History is never lost** – offers cannot be deleted and every state change is stored; inserts are
+  idempotent (URL and a normalised company + title + portal hash).
+- **Dashboard** (`http://127.0.0.1:8095/`):
+  - review queue with the assigned CV (view / download), hours, contract, channel, draft to copy and a
+    confirmed state change;
+  - salary analytics (published vs hidden, averages, ranges), contracts and weekly hours;
+  - junior radar, call probability and the most requested technologies (marked if they are in your stack);
+  - conversion funnel and advance / hire rates by company and category;
+  - portal account directory (it stores *where* a password is kept, never the password);
+  - settings: active categories, blocked domains and CV status.
+
+## Running it
+
+1. Copy `.env.example` to `.env` and fill in the PostgreSQL connection (an existing instance; the app uses its
+   own `career_radar` schema). `.env` is git-ignored.
+2. Apply the schema once: `psql "$DATABASE_URL" -f db/schema.sql` (idempotent).
+3. Put the CV PDFs in `./cvs/` with the exact names listed in `CLAUDE.md` (they are git-ignored and never
+   committed).
+4. `./mvnw spring-boot:run` and open `http://127.0.0.1:8095/`.
+
+The app listens on `127.0.0.1` only: there is no login yet.
+
+## Development
+
+- `./mvnw test` – the whole suite runs against a temporary embedded PostgreSQL (no Docker, no real database).
+- Dashboard preview with **fake** data: `com.careerradar.demo.DemoServer` (test code) starts a throwaway
+  PostgreSQL, loads invented offers and serves the dashboard on `http://127.0.0.1:8096/`.
+
+## API (short)
+
+| Method | Path | What it does |
+|---|---|---|
+| POST | `/api/ofertas` | Analyse and store an offer (201 created, 200 duplicate or excluded) |
+| GET | `/api/ofertas/cola` | Review queue (filters: state, category, cold sales, minimum score) |
+| GET | `/api/ofertas/{id}` | Offer detail with score breakdown and history |
+| PATCH | `/api/ofertas/{id}/estado` | Change state (recorded in the history) |
+| GET | `/api/analytics` | Dashboard figures |
+| GET | `/api/cvs`, `/api/cvs/{file}` | CV status; serve a CV as is |
+| GET/POST/PUT | `/api/cuentas-portales` | Portal accounts (no passwords) |
+| GET/POST/PATCH | `/api/dominios-bloqueados` | Blocked domains |
+| GET/PATCH | `/api/categorias` | Enable / disable categories |
+
+Errors use RFC 9457 problem details.

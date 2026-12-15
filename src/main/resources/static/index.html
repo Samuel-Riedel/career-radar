@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Career Radar</title>
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <h1>Career Radar</h1>
+        <p class="subtitle">Nada se envía solo: tú revisas y confirmas cada candidatura.</p>
+      </div>
+    </div>
+    <div id="cv-warning" class="cv-warning" hidden></div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Secciones">
+    <button role="tab" data-tab="queue" aria-selected="true">Cola de revisión</button>
+    <button role="tab" data-tab="analytics" aria-selected="false">Analítica</button>
+    <button role="tab" data-tab="radar" aria-selected="false">Radar junior</button>
+    <button role="tab" data-tab="funnel" aria-selected="false">Embudo</button>
+    <button role="tab" data-tab="accounts" aria-selected="false">Cuentas</button>
+    <button role="tab" data-tab="settings" aria-selected="false">Configuración</button>
+    <button role="tab" data-tab="upcoming" aria-selected="false">Próximas features</button>
+  </nav>
+
+  <main>
+    <section id="tab-queue" role="tabpanel"></section>
+    <section id="tab-analytics" role="tabpanel" hidden></section>
+    <section id="tab-radar" role="tabpanel" hidden></section>
+    <section id="tab-funnel" role="tabpanel" hidden></section>
+    <section id="tab-accounts" role="tabpanel" hidden></section>
+    <section id="tab-settings" role="tabpanel" hidden></section>
+    <section id="tab-upcoming" role="tabpanel" hidden></section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

@@ -11,7 +11,7 @@ import com.careerradar.dominio.Perfil;
  * Si tu stack cambia, cámbialo aquí: es lo único que usa la puntuación de tecnologías.
  * Los nombres deben coincidir con los del catálogo de {@link Tecnologias}.
  */
-final class PerfilCandidato {
+public final class PerfilCandidato {
 
     private PerfilCandidato() {
     }
@@ -28,6 +28,11 @@ final class PerfilCandidato {
         return STACK_COMUN.contains(tecnologia) || STACK_EXTRA.get(perfil).contains(tecnologia);
     }
 
+    /** Whether the technology is in the candidate's stack (any category). Used by the dashboard ranking. */
+    public static boolean isInCandidateStack(String technology) {
+        return STACK_COMUN.contains(technology) || STACK_EXTRA.values().stream().anyMatch(l -> l.contains(technology));
+    }
+
     /** Referencia ORIENTATIVA de salario bruto anual: no descarta ni penaliza fuerte por debajo. */
-    static final BigDecimal SALARIO_REFERENCIA = BigDecimal.valueOf(21_000);
+    public static final BigDecimal SALARIO_REFERENCIA = BigDecimal.valueOf(21_000);
 }

@@ -1,0 +1,175 @@
+// Review queue: filters, one card per offer, CV view/download, draft to copy and the state-change confirmation.
+import { api } from './api.js';
+import { el, clear, externalLink, toast, copyText, format } from './dom.js';
+import { label, STATES, PROFILES } from './labels.js';
+
+const filters = { estado: 'DETECTADA,LISTA_PARA_REVISAR', ventasEnFrio: 'INCLUIR', scoreMinimo: '0', limite: '50', perfil: '' };
+let cvStatus = new Map();
+
+export async function renderQueue(root) {
+  clear(root);
+  root.append(filterBar(root), el('div', { id: 'queue-list', className: 'stack' }, el('p', { className: 'muted', text: 'Cargando…' })));
+  await loadList(root.querySelector('#queue-list'));
+}
+
+function filterBar(root) {
+  const select = (name, options, text) => el('label', {}, text,
+    el('select', { on: { change: e => { filters[name] = e.target.value; loadList(root.querySelector('#queue-list')); } } },
+      options.map(([value, optionText]) => el('option', { value, text: optionText, selected: filters[name] === value }))));
+  return el('div', { className: 'filters' },
+    select('estado', [
+      ['DETECTADA,LISTA_PARA_REVISAR', 'Pendientes de revisar'],
+      ['LISTA_PARA_REVISAR', 'Solo listas (≥ 90)'],
+      ['APLICADA,PRUEBA_TECNICA,ENTREVISTA,OFERTA', 'En proceso'],
+      ['CONTRATADO', 'Contratado'],
+      ['DESCARTADA', 'Descartadas'],
+    ], 'Estado'),
+    select('perfil', [['', 'Todas'], ...PROFILES.map(p => [p, label(p)])], 'Categoría'),
+    select('ventasEnFrio', [['INCLUIR', 'Mostrar'], ['EXCLUIR', 'Ocultar'], ['SOLO', 'Solo ventas en frío']], 'Ventas en frío'),
+    el('label', {}, 'Puntuación mínima',
+      el('input', { type: 'number', min: 0, max: 100, value: filters.scoreMinimo, attrs: { style: 'width:6rem' },
+        on: { change: e => { filters.scoreMinimo = String(Math.min(100, Math.max(0, Number(e.target.value) || 0))); loadList(root.querySelector('#queue-list')); } } })),
+    el('button', { className: 'btn', text: 'Actualizar', on: { click: () => loadList(root.querySelector('#queue-list')) } }));
+}
+
+async function loadList(list) {
+  try {
+    const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== ''));
+    const [offers, cvs] = await Promise.all([api.queue(params), api.cvs()]);
+    cvStatus = new Map(cvs.map(c => [c.file, c.available]));
+    clear(list);
+    if (offers.length === 0) {
+      list.append(el('div', { className: 'panel empty', text: 'No hay ofertas con estos filtros.' }));
+      return;
+    }
+    list.append(el('p', { className: 'muted small', text: `${offers.length} oferta(s), de mayor a menor puntuación.` }));
+    offers.forEach(o => list.append(offerCard(o, () => loadList(list))));
+  } catch (e) {
+    clear(list).append(el('div', { className: 'panel empty', text: `No se pudo cargar la cola: ${e.message}` }));
+  }
+}
+
+function salaryText(o) {
+  if (!o.salarioExplicito) return 'No publicado';
+  const range = Number(o.salarioMin) === Number(o.salarioMax)
+    ? format.money(o.salarioMin) : `${format.money(o.salarioMin)} – ${format.money(o.salarioMax)}`;
+  return `${range} brutos/año${o.salarioPeriodoOrigen === 'MENSUAL' ? ' (mensual ×12)' : ''}`;
+}
+
+function offerCard(o, reload) {
+  const cvReady = cvStatus.get(o.cvArchivo) === true;
+  const facts = [
+    ['Categoría / idioma', `${label(o.perfilAsignado)} · ${label(o.idioma)}`],
+    ['Modalidad', `${label(o.modalidad)}${o.ubicacion ? ` · ${o.ubicacion}` : ''}`],
+    ['Nivel', label(o.nivel)],
+    ['Horas semanales', o.horasSemanales == null ? 'No especificadas' : `${format.number(o.horasSemanales)} h`],
+    ['Jornada', label(o.tipoJornada)],
+    ['Contrato', label(o.tipoContrato)],
+    ['Salario', salaryText(o)],
+    ['Canal de envío', label(o.canalEnvio)],
+    ['Probabilidad de llamada', label(o.probabilidadLlamada)],
+    ['Detectada', format.dateTime(o.fechaDeteccion)],
+  ];
+  const score = el('div', { className: 'score', attrs: { role: 'img', 'aria-label': `Puntuación ${o.scoreCompatibilidad} de 100` } },
+    el('span', { text: o.scoreCompatibilidad }));
+  score.style.setProperty('--pct', o.scoreCompatibilidad);
+
+  return el('article', { className: 'panel offer' },
+    score,
+    el('div', {},
+      el('div', { className: 'row' },
+        el('span', { className: 'offer-title', text: o.tituloPuesto }),
+        o.estado === 'LISTA_PARA_REVISAR' ? el('span', { className: 'badge badge-ready', text: '✓ Lista para revisar' }) : el('span', { className: 'badge', text: label(o.estado) }),
+        o.esVentaEnFrio ? el('span', { className: 'badge badge-cold', text: '☎ Ventas en frío' }) : null),
+      el('div', { className: 'muted', text: `${o.empresa} · ${o.portalOrigen}` }),
+      el('dl', { className: 'facts' }, facts.map(([k, v]) => el('div', {}, el('dt', { text: k }), el('dd', { text: v })))),
+      o.tecnologias?.length ? el('div', { className: 'row' }, o.tecnologias.map(t => el('span', { className: 'chip', text: t }))) : null,
+      cvBlock(o, cvReady),
+      draftBlock(o),
+      detailBlock(o),
+      stateBlock(o, reload)));
+}
+
+function cvBlock(o, cvReady) {
+  return el('div', { className: 'row', attrs: { style: 'margin-top:.75rem' } },
+    el('span', { className: 'small', text: `CV asignado: ${o.cvArchivo}` }),
+    cvReady
+      ? [el('a', { className: 'btn', text: 'Ver CV', attrs: { href: api.cvUrl(o.cvArchivo), target: '_blank', rel: 'noopener' } }),
+        el('a', { className: 'btn', text: 'Descargar CV', attrs: { href: api.cvUrl(o.cvArchivo, true) } })]
+      : el('span', { className: 'badge status-missing', text: 'Falta el PDF en ./cvs/' }),
+    externalLink(o.urlOferta, 'Abrir oferta'),
+    externalLink(o.urlAplicacion, 'Ir a aplicar'));
+}
+
+function draftBlock(o) {
+  if (!o.borradorPresentacion) {
+    return el('div', { className: 'draft small muted', attrs: { style: 'margin-top:.6rem' },
+      text: 'Borrador de presentación: pendiente (se generará a partir del CV asignado cuando estén los PDFs).' });
+  }
+  const area = el('textarea', { value: o.borradorPresentacion, attrs: { readonly: true, 'aria-label': 'Borrador de presentación' } });
+  return el('div', { className: 'draft', attrs: { style: 'margin-top:.6rem' } },
+    el('div', { className: 'row' }, el('strong', { className: 'small', text: 'Borrador de presentación' }),
+      el('button', { className: 'btn', text: 'Copiar', on: { click: async () => { await copyText(area.value); toast('Borrador copiado'); } } })),
+    area);
+}
+
+function detailBlock(o) {
+  const body = el('div', { className: 'small muted', text: 'Cargando…' });
+  const details = el('details', {}, el('summary', { className: 'small', text: 'Desglose de la puntuación e historial' }), body);
+  details.addEventListener('toggle', async () => {
+    if (!details.open || body.dataset.loaded) return;
+    try {
+      const detail = await api.offer(o.id);
+      body.dataset.loaded = '1';
+      clear(body).classList.remove('muted');
+      const parts = detail.desgloseScore?.componentes ?? [];
+      body.append(
+        el('div', { className: 'bars', attrs: { style: 'margin:.5rem 0' } }, parts.flatMap(c => {
+          const bar = el('div', { className: 'bar' });
+          bar.style.width = `${(c.puntos / c.maximo) * 100}%`;
+          return [el('div', { className: 'bar-label', text: label(c.clave) }),
+            el('div', { className: 'bar-track' }, bar, el('span', { className: 'bar-value', text: `${c.puntos}/${c.maximo}` }))];
+        })),
+        el('ul', { className: 'history' }, parts.flatMap(c => c.motivos.map(m => el('li', { text: `${label(c.clave)}: ${m}` })))),
+        el('h3', { text: 'Historial', attrs: { style: 'margin-top:.75rem' } }),
+        el('ol', { className: 'history' }, detail.historial.map(h => el('li', {
+          text: `${format.dateTime(h.cambiadoEn)} · ${h.estadoAnterior ? label(h.estadoAnterior) + ' → ' : ''}${label(h.estadoNuevo)}${h.comentario ? ` · ${h.comentario}` : ''}`,
+        }))));
+    } catch (e) {
+      clear(body).append(`No se pudo cargar: ${e.message}`);
+    }
+  });
+  return details;
+}
+
+function stateBlock(o, reload) {
+  const options = STATES.filter(s => s !== o.estado && !(s === 'LISTA_PARA_REVISAR' && o.scoreCompatibilidad < 90));
+  const select = el('select', { attrs: { 'aria-label': 'Nuevo estado' } },
+    el('option', { value: '', text: 'Cambiar estado…' }), options.map(s => el('option', { value: s, text: label(s) })));
+  const comment = el('input', { type: 'text', placeholder: 'Comentario (opcional)', attrs: { maxlength: 2000, 'aria-label': 'Comentario' } });
+  const reason = el('input', { type: 'text', placeholder: 'Motivo del descarte', hidden: true, attrs: { maxlength: 2000, 'aria-label': 'Motivo del descarte' } });
+  const confirm = el('button', { className: 'btn btn-primary', text: 'Confirmar', disabled: true });
+  select.addEventListener('change', () => {
+    confirm.disabled = !select.value;
+    reason.hidden = select.value !== 'DESCARTADA';
+  });
+  confirm.addEventListener('click', async () => {
+    const next = select.value;
+    const note = next === 'APLICADA' ? '\n\nEsto NO envía nada: solo registra que tú ya has aplicado.' : '';
+    if (!window.confirm(`¿Pasar "${o.tituloPuesto}" (${o.empresa}) de ${label(o.estado)} a ${label(next)}?${note}`)) return;
+    try {
+      confirm.disabled = true;
+      await api.changeState(o.id, {
+        estado: next,
+        comentario: comment.value.trim() || null,
+        motivoDescarte: next === 'DESCARTADA' ? (reason.value.trim() || null) : null,
+      });
+      toast(`Estado cambiado a ${label(next)}`);
+      reload();
+    } catch (e) {
+      confirm.disabled = false;
+      toast(e.message, true);
+    }
+  });
+  return el('div', { className: 'actions' }, select, reason, comment, confirm);
+}

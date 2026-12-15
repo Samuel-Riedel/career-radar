@@ -101,7 +101,8 @@ public class OfertaRepositorio {
             o.id, o.empresa, o.titulo_puesto, o.portal_origen, o.url_oferta, o.perfil_asignado, o.idioma,
             o.cv_archivo, o.modalidad, o.ubicacion, o.nivel, o.horas_semanales, o.tipo_jornada, o.tipo_contrato,
             o.salario_min, o.salario_max, o.salario_explicito, o.salario_periodo_origen, o.tecnologias,
-            o.score_compatibilidad, o.probabilidad_llamada, o.canal_envio, o.es_venta_en_frio, o.estado,
+            o.score_compatibilidad, o.probabilidad_llamada, o.canal_envio, o.url_aplicacion, o.borrador_presentacion,
+            o.es_venta_en_frio, o.estado,
             o.fecha_deteccion
             """;
 
@@ -114,6 +115,7 @@ public class OfertaRepositorio {
                 Filas.decimal(rs, "salario_min"), Filas.decimal(rs, "salario_max"), rs.getBoolean("salario_explicito"),
                 rs.getString("salario_periodo_origen"), Filas.textos(rs, "tecnologias"),
                 rs.getInt("score_compatibilidad"), rs.getString("probabilidad_llamada"), rs.getString("canal_envio"),
+                rs.getString("url_aplicacion"), rs.getString("borrador_presentacion"),
                 rs.getBoolean("es_venta_en_frio"), rs.getString("estado"), Filas.fechaHora(rs, "fecha_deteccion"));
     }
 
@@ -143,13 +145,13 @@ public class OfertaRepositorio {
 
     public Optional<OfertaDetalle> detalle(long id, List<HistorialEstado> historial) {
         RowMapper<OfertaDetalle> mapper = (rs, n) -> new OfertaDetalle(
-                resumen(rs), rs.getString("url_aplicacion"), Filas.entero(rs, "cuenta_portal_id"), rs.getString("moneda"),
-                rs.getString("desglose_score"), rs.getString("borrador_presentacion"), rs.getString("motivo_descarte"),
+                resumen(rs), Filas.entero(rs, "cuenta_portal_id"), rs.getString("moneda"),
+                rs.getString("desglose_score"), rs.getString("motivo_descarte"),
                 Filas.fecha(rs, "fecha_publicacion"), Filas.fechaHora(rs, "fecha_aplicacion"), rs.getString("notas_usuario"),
                 historial);
         return jdbc.sql("SELECT " + COLUMNAS_RESUMEN + """
-                , o.url_aplicacion, o.cuenta_portal_id, o.moneda, o.desglose_score::text AS desglose_score,
-                  o.borrador_presentacion, o.motivo_descarte, o.fecha_publicacion, o.fecha_aplicacion, o.notas_usuario
+                , o.cuenta_portal_id, o.moneda, o.desglose_score::text AS desglose_score,
+                  o.motivo_descarte, o.fecha_publicacion, o.fecha_aplicacion, o.notas_usuario
                 FROM ofertas o WHERE o.id = :id
                 """).param("id", id).query(mapper).optional();
     }

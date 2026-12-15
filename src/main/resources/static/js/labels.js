@@ -1,0 +1,29 @@
+// Spanish labels for the enum values the API returns (the UI is in Spanish).
+
+const LABELS = {
+  DEV: 'Desarrollo', IT: 'IT / Sistemas / QA', MOD_OPS: 'Moderación / OSINT', CALL_CENTER: 'Atención al cliente',
+  ES: 'Español', EN: 'Inglés',
+  BARCELONA_PRESENCIAL: 'Barcelona presencial', BARCELONA_HIBRIDO: 'Barcelona híbrido',
+  REMOTO_ESPANA: 'Remoto (España)', REMOTO_INTERNACIONAL: 'Remoto internacional', OTRA: 'Otra ubicación',
+  JUNIOR: 'Junior', ENTRY_LEVEL: 'Sin experiencia', MID: 'Mid', SENIOR: 'Senior', NO_ESPECIFICADO: 'No especificado',
+  COMPLETA: 'Completa', PARCIAL: 'Parcial', INTENSIVA: 'Intensiva', TURNOS: 'Turnos', NO_ESPECIFICADA: 'No especificada',
+  INDEFINIDO: 'Indefinido', FIJO_DISCONTINUO: 'Fijo discontinuo', TEMPORAL: 'Temporal', FORMATIVO: 'Formativo',
+  PRACTICAS_CURRICULARES: 'Prácticas curriculares', AUTONOMO_B2B: 'Autónomo / B2B',
+  PORTAL_INTERNO: 'Portal (botón aplicar)', ATS_EXTERNO: 'ATS externo', EMAIL_DIRECTO: 'Email directo', FORMULARIO_WEB: 'Formulario web',
+  ALTA: 'Alta', MEDIA: 'Media', BAJA: 'Baja',
+  DETECTADA: 'Detectada', LISTA_PARA_REVISAR: 'Lista para revisar', APLICADA: 'Aplicada', PRUEBA_TECNICA: 'Prueba técnica',
+  ENTREVISTA: 'Entrevista', OFERTA: 'Oferta', CONTRATADO: 'Contratado', DESCARTADA: 'Descartada',
+  PASSWORD: 'Contraseña (en el gestor)', GOOGLE_OAUTH: 'Google', GITHUB_OAUTH: 'GitHub', MAGIC_LINK: 'Enlace mágico',
+  ANUAL: 'anual', MENSUAL: 'mensual ×12',
+  UNDER_30: 'Menos de 30 h', FROM_30_TO_37: '30 a 37 h', FROM_37_5_TO_40: '37,5 a 40 h', OVER_40: 'Más de 40 h', NOT_SPECIFIED: 'No especificadas',
+  UNDER_18K: '< 18k', FROM_18K_TO_21K: '18k–21k', FROM_21K_TO_24K: '21k–24k', FROM_24K_TO_28K: '24k–28k', FROM_28K_TO_35K: '28k–35k', FROM_35K: '≥ 35k',
+  DETECTED: 'Detectadas', APPLIED: 'Aplicadas', TEST_OR_INTERVIEW: 'Prueba técnica o entrevista', OFFER: 'Oferta recibida', HIRED: 'Contratado',
+  rol: 'Rol y tareas', tecnologias: 'Tecnologías', nivel: 'Nivel y experiencia', condiciones: 'Contrato, jornada y salario', ubicacion: 'Ubicación e idioma',
+};
+
+export const label = key => LABELS[key] ?? key ?? '—';
+
+/** States the user can move an offer to (the system never moves it to APLICADA by itself). */
+export const STATES = ['DETECTADA', 'LISTA_PARA_REVISAR', 'APLICADA', 'PRUEBA_TECNICA', 'ENTREVISTA', 'OFERTA', 'CONTRATADO', 'DESCARTADA'];
+export const PROFILES = ['DEV', 'IT', 'MOD_OPS', 'CALL_CENTER'];
+export const ACCESS_METHODS = ['PASSWORD', 'GOOGLE_OAUTH', 'GITHUB_OAUTH', 'MAGIC_LINK'];
