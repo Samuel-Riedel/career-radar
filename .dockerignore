@@ -1,0 +1,10 @@
+# Never send CVs, secrets or build output to the Docker build.
+cvs/
+.env
+.env.*
+*.pdf
+*.docx
+target/
+.git/
+.idea/
+.vscode/

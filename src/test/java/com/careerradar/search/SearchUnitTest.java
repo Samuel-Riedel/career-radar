@@ -1,0 +1,58 @@
+package com.careerradar.search;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+class SearchUnitTest {
+
+    @Test
+    void htmlBecomesPlainText() {
+        assertThat(Html.toText("<p>Buscamos <strong>Java</strong> junior.</p><ul><li>Docker</li><li>SQL &amp; Linux</li></ul>"))
+                .isEqualTo("Buscamos Java junior.\nDocker\nSQL & Linux");
+        assertThat(Html.toText("&lt;p&gt;Salario 24.000 &amp;euro; brutos&lt;/p&gt;")).isEqualTo("Salario 24.000 € brutos");
+        assertThat(Html.toText("Programaci&oacute;n &#233; &#x41;")).isEqualTo("Programación é A");
+        assertThat(Html.toText("   ")).isNull();
+        assertThat(Html.toText(null)).isNull();
+    }
+
+    @Test
+    void companyBoardsKeepOnlyBarcelonaSpainOrRemote() {
+        assertThat(LocationFilter.relevant("Barcelona, Spain")).isTrue();
+        assertThat(LocationFilter.relevant("Remote - EMEA")).isTrue();
+        assertThat(LocationFilter.relevant("Madrid, España")).isTrue();
+        assertThat(LocationFilter.relevant("Cataluña")).isTrue();
+        assertThat(LocationFilter.relevant("New York, NY")).isFalse();
+        assertThat(LocationFilter.relevant("Lisbon")).isFalse();
+        assertThat(LocationFilter.relevant(null)).isFalse();
+    }
+
+    @Test
+    void blockedDomainsIncludeSubdomains() {
+        List<String> blocked = List.of("jobleads.com", "trabajo.org");
+        assertThat(SearchRunner.isBlocked("es.trabajo.org", blocked)).isTrue();
+        assertThat(SearchRunner.isBlocked("jobleads.com", blocked)).isTrue();
+        assertThat(SearchRunner.isBlocked("notjobleads.com", blocked)).isFalse();
+        assertThat(SearchRunner.isBlocked(null, blocked)).isFalse();
+        assertThat(JoobleClient.domain("https://www.JobLeads.com/x")).isEqualTo("jobleads.com");
+        assertThat(JoobleClient.domain("es.trabajo.org")).isEqualTo("es.trabajo.org");
+    }
+
+    @Test
+    void boardNamesMustBeSimpleSlugs() throws Exception {
+        assertThat(GreenhouseClient.slug(" Wallapop ")).isEqualTo("wallapop");
+        assertThatThrownBy(() -> GreenhouseClient.slug("../admin")).isInstanceOf(SourceException.class);
+        assertThatThrownBy(() -> GreenhouseClient.slug("a/b?c=1")).isInstanceOf(SourceException.class);
+    }
+
+    @Test
+    void datesFromTheApis() {
+        assertThat(Dates.iso("2026-12-10T23:30:00Z")).hasToString("2026-12-11");
+        assertThat(Dates.iso("2026-12-10")).hasToString("2026-12-10");
+        assertThat(Dates.iso("nonsense")).isNull();
+        assertThat(Dates.epochMillis(0)).isNull();
+    }
+}

@@ -28,6 +28,11 @@ export const api = {
   domains: () => request('GET', '/api/dominios-bloqueados'),
   addDomain: body => request('POST', '/api/dominios-bloqueados', body),
   updateDomain: (id, body) => request('PATCH', `/api/dominios-bloqueados/${encodeURIComponent(id)}`, body),
+  searchSources: () => request('GET', '/api/search/sources'),
+  addSearchSource: body => request('POST', '/api/search/sources', body),
+  updateSearchSource: (id, body) => request('PATCH', `/api/search/sources/${encodeURIComponent(id)}`, body),
+  searchStatus: () => request('GET', '/api/search/status'),
+  runSearch: () => request('POST', '/api/search/run'),
   categories: () => request('GET', '/api/categorias'),
   updateCategory: (code, body) => request('PATCH', `/api/categorias/${encodeURIComponent(code)}`, body),
 };

@@ -1,0 +1,39 @@
+# Career Radar in production on the homelab.
+# Does NOT start PostgreSQL: it connects to the existing homelab-postgres container
+# (database and user career_radar). Credentials come from ./.env (git-ignored).
+# Usage, from this folder:
+#   docker compose up -d --build
+
+name: career-radar
+
+services:
+  app:
+    build: .
+    image: career-radar:latest
+    container_name: career-radar
+    restart: unless-stopped
+    # Same uid/gid as the server user, so it can read the CVs (mode 600) and nothing more.
+    user: "1000:1000"
+    environment:
+      DATABASE_URL: jdbc:postgresql://homelab-postgres:5432/career_radar
+      PGUSER: ${PGUSER:?PGUSER is required in .env}
+      PGPASSWORD: ${PGPASSWORD:?PGPASSWORD is required in .env}
+      PGSCHEMA: ${PGSCHEMA:-career_radar}
+      TZ: Europe/Madrid
+      # Automatic search 3 times a day (8:00, 14:00, 20:00). Keys are optional: empty = that source is skipped.
+      CAREER_RADAR_SEARCH_ENABLED: "true"
+      ADZUNA_APP_ID: ${ADZUNA_APP_ID:-}
+      ADZUNA_APP_KEY: ${ADZUNA_APP_KEY:-}
+      JOOBLE_API_KEY: ${JOOBLE_API_KEY:-}
+    volumes:
+      - ./cvs:/app/cvs:ro
+    ports:
+      # No login yet: reachable on the home network and Tailscale, never forwarded to the internet.
+      - "8095:8095"
+    networks:
+      - postgres
+
+networks:
+  postgres:
+    external: true
+    name: homelab-postgres_default

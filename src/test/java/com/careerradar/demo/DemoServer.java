@@ -40,12 +40,14 @@ public final class DemoServer {
             Files.write(cvs.resolve(file), placeholderPdf("DEMO - " + file + " - no es un CV real"));
         }
 
-        int port = 8096;
+        int port = Integer.parseInt(System.getenv().getOrDefault("DEMO_PORT", "8096"));
+        // DEMO_HOST lets the preview listen on another private address (e.g. the Tailscale IP).
+        String host = System.getenv().getOrDefault("DEMO_HOST", "127.0.0.1");
         SpringApplication.run(CareerRadarApplication.class,
                 "--spring.datasource.url=" + url,
                 "--spring.datasource.username=postgres",
                 "--spring.datasource.password=postgres",
-                "--server.address=127.0.0.1",
+                "--server.address=" + host,
                 "--server.port=" + port,
                 "--career-radar.cvs.dir=" + cvs);
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -55,8 +57,8 @@ public final class DemoServer {
                 // shutting down
             }
         }));
-        seed("http://127.0.0.1:" + port);
-        System.out.println("\n>>> Demo dashboard: http://127.0.0.1:" + port + "/  (Ctrl+C to stop)\n");
+        seed("http://" + host + ":" + port);
+        System.out.println("\n>>> Demo dashboard: http://" + host + ":" + port + "/  (Ctrl+C to stop)\n");
     }
 
     private static final HttpClient HTTP = HttpClient.newHttpClient();

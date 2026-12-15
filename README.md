@@ -18,6 +18,11 @@ Stack: Java 21, Spring Boot 4, plain JDBC + PostgreSQL, and a framework-free HTM
   Offers scoring 90 or more go straight to the review queue.
 - **History is never lost** – offers cannot be deleted and every state change is stored; inserts are
   idempotent (URL and a normalised company + title + portal hash).
+- **Automatic search** – three times a day (8:00, 14:00, 20:00 Madrid time) and on demand. Only public or
+  official APIs: Adzuna and Jooble (free developer keys) and the public job boards of companies on
+  Greenhouse and Lever. It never logs in, never uses candidate accounts, never applies, sends an honest
+  User-Agent, waits between requests and stops a source as soon as it answers 429/403. Sites whose
+  `robots.txt` forbids automated access (e.g. Tecnoempleo's RSS) and LinkedIn/Indeed are not used.
 - **Dashboard** (`http://127.0.0.1:8095/`):
   - review queue with the assigned CV (view / download), hours, contract, channel, draft to copy and a
     confirmed state change;
@@ -25,6 +30,7 @@ Stack: Java 21, Spring Boot 4, plain JDBC + PostgreSQL, and a framework-free HTM
   - junior radar, call probability and the most requested technologies (marked if they are in your stack);
   - conversion funnel and advance / hire rates by company and category;
   - portal account directory (it stores *where* a password is kept, never the password);
+  - search sources: what each one found last time, switch on/off, add searches or company boards, run now;
   - settings: active categories, blocked domains and CV status.
 
 ## Running it
@@ -34,7 +40,11 @@ Stack: Java 21, Spring Boot 4, plain JDBC + PostgreSQL, and a framework-free HTM
 2. Apply the schema once: `psql "$DATABASE_URL" -f db/schema.sql` (idempotent).
 3. Put the CV PDFs in `./cvs/` with the exact names listed in `CLAUDE.md` (they are git-ignored and never
    committed).
-4. `./mvnw spring-boot:run` and open `http://127.0.0.1:8095/`.
+4. Optional: put free API keys in `.env` (`ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `JOOBLE_API_KEY`); sources
+   without a key are skipped.
+5. `./mvnw spring-boot:run` and open `http://127.0.0.1:8095/`, or run it in Docker with
+   `docker compose up -d --build` (connects to an existing PostgreSQL container's network; see
+   `docker-compose.yml`). Scheduled search runs only when `CAREER_RADAR_SEARCH_ENABLED=true`.
 
 The app listens on `127.0.0.1` only: there is no login yet.
 
@@ -57,5 +67,7 @@ The app listens on `127.0.0.1` only: there is no login yet.
 | GET/POST/PUT | `/api/cuentas-portales` | Portal accounts (no passwords) |
 | GET/POST/PATCH | `/api/dominios-bloqueados` | Blocked domains |
 | GET/PATCH | `/api/categorias` | Enable / disable categories |
+| GET/POST/PATCH | `/api/search/sources` | Search sources (keyword searches and company boards) |
+| GET / POST | `/api/search/status`, `/api/search/run` | Last run; start a run now (202, 409 if one is running) |
 
 Errors use RFC 9457 problem details.

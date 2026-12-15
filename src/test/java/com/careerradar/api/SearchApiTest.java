@@ -1,0 +1,157 @@
+package com.careerradar.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.Map;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+import com.careerradar.search.SearchRunner;
+
+class SearchApiTest extends PruebaApi {
+
+    @Autowired
+    SearchRunner runner;
+
+    @DynamicPropertySource
+    static void fakeApis(DynamicPropertyRegistry r) {
+        String url = FakeJobApis.INSTANCE.url();
+        r.add("career-radar.search.delay-ms", () -> "0");
+        r.add("career-radar.search.adzuna.base-url", () -> url);
+        r.add("career-radar.search.adzuna.app-id", () -> "test-id");
+        r.add("career-radar.search.adzuna.app-key", () -> "test-key");
+        r.add("career-radar.search.jooble.base-url", () -> url);
+        r.add("career-radar.search.jooble.api-key", () -> "test-jooble-key");
+        r.add("career-radar.search.greenhouse.base-url", () -> url);
+        r.add("career-radar.search.lever.base-url", () -> url);
+    }
+
+    /** Only the test sources are active: the real seeded ones must never be called from tests. */
+    private void onlySources(String... rows) {
+        jdbc.update("UPDATE job_sources SET active = FALSE");
+        for (int i = 0; i < rows.length; i += 3) {
+            jdbc.update("INSERT INTO job_sources (kind, target, location) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+                    rows[i], rows[i + 1], rows[i + 2]);
+            jdbc.update("UPDATE job_sources SET active = TRUE WHERE kind = ? AND target = ? AND location IS NOT DISTINCT FROM ?",
+                    rows[i], rows[i + 1], rows[i + 2]);
+        }
+    }
+
+    @BeforeEach
+    void resetRequests() {
+        FakeJobApis.INSTANCE.requests.clear();
+    }
+
+    @Test
+    void seededSourcesExistButTestsNeverCallThem() throws Exception {
+        getUrl("/api/search/sources").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(17)));
+    }
+
+    @Test
+    void storesOffersFromEverySourceThroughTheNormalFilters() {
+        onlySources("GREENHOUSE", "acme", null, "LEVER", "lodgify", null,
+                "ADZUNA", "java junior", "Barcelona", "JOOBLE", "moderador", "Barcelona");
+
+        SearchRunner.Summary s = runner.runAll();
+
+        assertThat(s.created()).isEqualTo(4);
+        assertThat(s.excluded()).isEqualTo(1);           // the Jooble offer copied from es.jobleads.com
+        assertThat(s.skipped()).isEqualTo(2);            // New York and Lisbon
+        assertThat(jdbc.queryForList("SELECT portal_origen FROM ofertas ORDER BY portal_origen", String.class))
+                .containsExactly("Adzuna", "Greenhouse", "Jooble", "Lever");
+
+        Map<String, Object> gh = jdbc.queryForMap("SELECT * FROM ofertas WHERE portal_origen = 'Greenhouse'");
+        assertThat(gh.get("empresa")).isEqualTo("Acme");
+        assertThat(gh.get("perfil_asignado")).isEqualTo("DEV");
+        assertThat(gh.get("canal_envio")).isEqualTo("ATS_EXTERNO");
+        assertThat(gh.get("tipo_contrato")).isEqualTo("INDEFINIDO");
+        assertThat(gh.get("fecha_publicacion")).hasToString("2026-12-10");
+
+        Map<String, Object> adzuna = jdbc.queryForMap("SELECT * FROM ofertas WHERE portal_origen = 'Adzuna'");
+        assertThat(adzuna.get("titulo_puesto")).isEqualTo("Desarrollador Java Junior");
+        // Adzuna's own salary estimate is never stored as if the offer published it
+        assertThat(adzuna.get("salario_explicito")).isEqualTo(false);
+        assertThat(adzuna.get("salario_min")).isNull();
+
+        assertThat(jdbc.queryForObject("SELECT perfil_asignado FROM ofertas WHERE portal_origen = 'Lever'", String.class)).isEqualTo("IT");
+        assertThat(jdbc.queryForObject("SELECT perfil_asignado FROM ofertas WHERE portal_origen = 'Jooble'", String.class)).isEqualTo("MOD_OPS");
+
+        assertThat(jdbc.queryForList("SELECT last_status FROM job_sources WHERE active", String.class)).containsOnly("OK");
+        assertThat(FakeJobApis.INSTANCE.requests).allMatch(r -> r.contains("UA=career-radar/"));
+    }
+
+    @Test
+    void runningAgainCreatesNothingNew() {
+        onlySources("GREENHOUSE", "acme", null, "LEVER", "lodgify", null);
+        assertThat(runner.runAll().created()).isEqualTo(2);
+        SearchRunner.Summary second = runner.runAll();
+        assertThat(second.created()).isZero();
+        assertThat(second.duplicates()).isEqualTo(2);
+        assertThat(contar("ofertas")).isEqualTo(2);
+    }
+
+    @Test
+    void aRateLimitStopsThatSourceWithoutRetrying() {
+        onlySources("GREENHOUSE", "ratelimited", null, "GREENHOUSE", "acme", null);
+        SearchRunner.Summary s = runner.runAll();
+        assertThat(s.failedSources()).isEqualTo(1);
+        assertThat(s.created()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT last_status FROM job_sources WHERE target = 'ratelimited'", String.class)).isEqualTo("BLOCKED");
+        assertThat(FakeJobApis.INSTANCE.requests.stream().filter(r -> r.contains("ratelimited")).count()).isEqualTo(1);
+    }
+
+    @Test
+    void inactiveSourcesAreNotCalled() {
+        onlySources("GREENHOUSE", "acme", null);
+        jdbc.update("UPDATE job_sources SET active = FALSE");
+        assertThat(runner.runAll().sources()).isZero();
+        assertThat(FakeJobApis.INSTANCE.requests).isEmpty();
+    }
+
+    @Test
+    void sourcesCanBeAddedAndSwitchedOff() throws Exception {
+        postJson("/api/search/sources", "{\"kind\": \"GREENHOUSE\", \"target\": \" Acme \", \"location\": \"ignored\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.target").value("acme"))
+                .andExpect(jsonPath("$.location").isEmpty());
+        postJson("/api/search/sources", "{\"kind\": \"GREENHOUSE\", \"target\": \"acme\"}").andExpect(status().isConflict());
+        postJson("/api/search/sources", "{\"kind\": \"LEVER\", \"target\": \"../x\"}").andExpect(status().isBadRequest());
+        postJson("/api/search/sources", "{\"kind\": \"INDEED\", \"target\": \"java\"}").andExpect(status().isBadRequest());
+        postJson("/api/search/sources", "{\"kind\": \"ADZUNA\", \"target\": \"java\", \"password\": \"x\"}").andExpect(status().isBadRequest());
+
+        int id = jdbc.queryForObject("SELECT id FROM job_sources WHERE target = 'acme'", Integer.class);
+        patchJson("/api/search/sources/" + id, "{\"active\": false}").andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
+        patchJson("/api/search/sources/99999", "{\"active\": false}").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void manualRunStartsInTheBackground() throws Exception {
+        onlySources("GREENHOUSE", "acme", null);
+        postJson("/api/search/run", "").andExpect(status().isAccepted());
+        for (int i = 0; i < 100 && runner.status().running(); i++) {
+            Thread.sleep(50);
+        }
+        assertThat(runner.status().running()).isFalse();
+        assertThat(contar("ofertas")).isEqualTo(1);
+        getUrl("/api/search/status")
+                .andExpect(jsonPath("$.lastSummary.created").value(1))
+                .andExpect(jsonPath("$.keysConfigured.ADZUNA").value(true));
+    }
+
+    @Test
+    void noConcurrentRuns() throws Exception {
+        assertThat(runner.tryStart()).isTrue();
+        try {
+            postJson("/api/search/run", "").andExpect(status().isConflict());
+        } finally {
+            runner.runStarted();
+        }
+    }
+}

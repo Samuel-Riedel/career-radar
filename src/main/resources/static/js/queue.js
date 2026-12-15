@@ -96,7 +96,7 @@ function cvBlock(o, cvReady) {
     cvReady
       ? [el('a', { className: 'btn', text: 'Ver CV', attrs: { href: api.cvUrl(o.cvArchivo), target: '_blank', rel: 'noopener' } }),
         el('a', { className: 'btn', text: 'Descargar CV', attrs: { href: api.cvUrl(o.cvArchivo, true) } })]
-      : el('span', { className: 'badge status-missing', text: 'Falta el PDF en ./cvs/' }),
+      : el('span', { className: 'badge status-missing', text: `Falta el PDF en ${label(o.idioma).toLowerCase()}` }),
     externalLink(o.urlOferta, 'Abrir oferta'),
     externalLink(o.urlAplicacion, 'Ir a aplicar'));
 }

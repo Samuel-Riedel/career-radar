@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { renderQueue } from './queue.js';
 import { renderAnalytics, renderRadar, renderFunnel, invalidateAnalytics } from './analytics.js';
 import { renderAccounts } from './accounts.js';
+import { renderSearch } from './search.js';
 import { renderSettings, renderUpcoming } from './settings.js';
 
 const renderers = {
@@ -10,6 +11,7 @@ const renderers = {
   analytics: renderAnalytics,
   radar: renderRadar,
   funnel: renderFunnel,
+  search: renderSearch,
   accounts: renderAccounts,
   settings: root => renderSettings(root, () => { invalidateAnalytics(); refreshCvWarning(); }),
   upcoming: renderUpcoming,
