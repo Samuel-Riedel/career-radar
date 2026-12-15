@@ -1,0 +1,22 @@
+# Secretos: NUNCA subir
+.env
+.env.*
+!.env.example
+
+# CVs personales (los 6 PDFs de ./cvs/ no van al repositorio)
+cvs/*.pdf
+
+# Maven / Java
+target/
+*.class
+*.log
+hs_err_pid*
+
+# IDEs y sistema
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.DS_Store

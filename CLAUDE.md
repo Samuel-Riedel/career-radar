@@ -1,0 +1,100 @@
+
+
+## Convenciones
+
+- Lista de tareas compartida del homelab: `/home/samuel_riedel/TODO.md`. Revísala al empezar y actualízala al terminar o al añadir tareas.
+- Si este proyecto deja algo ejecutándose en el servidor (contenedor Docker, servicio o timer de systemd, cron, script programado),
+  crea su manual en `/home/samuel_riedel/CLAUDE-HOMELAB/manuales/` en dos versiones (`career-radar-ES.md` y `career-radar-EN.md`)
+  y añádelo a `README-ES.md` y `README-EN.md`, según la regla del `CLAUDE.md` global.
+- Nunca guardes contraseñas, tokens ni claves en el código ni en los manuales: usa un archivo `.env` (fuera de git) e indica dónde está.
+# Especificación del Proyecto: Sistema de Asistencia a la Búsqueda de Empleo y Dashboard Analítico
+
+## 1. Propósito y Flujo Operativo
+Construir un sistema modular que automatice el descubrimiento, filtrado, clasificación, puntuación de compatibilidad y preparación de candidaturas, manteniendo **aprobación humana obligatoria** antes de cualquier envío externo.
+
+Flujo estricto:
+1. Descubrir / ingestar vacantes.
+2. Aplicar filtros de exclusión e inclusión.
+3. Clasificar perfil (`DEV`, `IT`, `MOD_OPS`), detectar idioma (`ES`, `EN`) y asignar uno de los 6 PDFs estáticos.
+4. Calcular puntuación de compatibilidad (`0–100 %`) con desglose transparente.
+5. Guardar en base de datos sin sobrescribir históricos (`DETECTADA` o `LISTA_PARA_REVISAR` si ≥ 90 %).
+6. Mostrar en el Dashboard para revisión humana (`APLICADA`, `DESCARTADA`, `PRUEBA_TECNICA`, `ENTREVISTA`, `OFERTA`, `CONTRATADO`).
+
+## 2. Reglas Estrictas (PROHIBIDO VIOLAR)
+1. **Control humano en envíos:** NUNCA enviar candidaturas automáticamente ni intentar evadir CAPTCHAs o protecciones anti-bot. El sistema prepara el paquete y espera confirmación explícita del usuario.
+2. **6 CVs estáticos verificados:** NUNCA generar, modificar ni reescribir PDFs de CV al vuelo, ni inventar experiencia, fechas o habilidades. Usar exclusivamente los 6 archivos PDF fijos ubicados en `./cvs/`:
+   - `CV_Dev_ES.pdf` / `CV_Dev_EN.pdf`
+   - `CV_IT_ES.pdf` / `CV_IT_EN.pdf`
+   - `CV_ModOps_ES.pdf` / `CV_ModOps_EN.pdf`
+3. **Integridad de datos y cero sobrescritura:** NUNCA borrar ni modificar registros históricos existentes. Toda inserción debe ser idempotente (deduplicación por `url_oferta` o hash normalizado de `empresa + titulo + portal_origen`).
+4. **Infraestructura existente (PostgreSQL):** NO crear nuevos contenedores Docker de PostgreSQL ni alterar servicios ya en ejecución en el entorno/homelab. Conectarse únicamente mediante variables de entorno (`DATABASE_URL` / `PG*`) usando un esquema o base de datos dedicada dentro de la instancia existente.
+5. **Seguridad de credenciales de portales:** NUNCA almacenar contraseñas en texto plano en la base de datos, código o repositorios. La tabla `cuentas_portales` solo guarda: portal, usuario/email, método de acceso (`PASSWORD`, `GOOGLE_OAUTH`, `GITHUB_OAUTH`, `MAGIC_LINK`), URL de login, notas y referencia al gestor externo (ej. `"Bitwarden - InfoJobs"`).
+6. **Filtros obligatorios de exclusión e inclusión:**
+   - **Excluir siempre:** atención telefónica / call center / soporte por voz, ventas en frío (`cold calling` / `door-to-door`), y portales/dominios bloqueados (`jobleads.com`, `es.trabajo.org`, `trabajo.org`).
+   - **Incluir prioritariamente:** ubicación presencial/híbrida en Barcelona o modalidad 100 % remoto en España.
+7. **Cero datos inventados:** Si una oferta no especifica salario, horas semanales, tipo de contrato o nivel, guardar `NULL` o `'NO_ESPECIFICADO'`. Nunca estimar ni fabricar cifras como si fueran reales.
+8. **Stack preferido:** Priorizar Java (Spring Boot / Maven) y SQL (PostgreSQL) en backend, y HTML/CSS/JS limpio (o plantilla ligera) para el dashboard. Evitar introducir dependencias innecesarias.
+
+## 3. Modelo de Datos (PostgreSQL)
+### Tabla `ofertas`
+- `id` (SERIAL / UUID PK)
+- `url_oferta` (TEXT UNIQUE NOT NULL)
+- `portal_origen` (VARCHAR NOT NULL) — ej. LinkedIn, InfoJobs, Tecnoempleo, Indeed, WebEmpresa
+- `canal_envio` (VARCHAR NOT NULL) — `PORTAL_INTERNO`, `ATS_EXTERNO`, `EMAIL_DIRECTO`, `FORMULARIO_WEB`
+- `url_aplicacion` (TEXT)
+- `cuenta_portal_id` (INT FK -> `cuentas_portales.id`, nullable)
+- `empresa` (VARCHAR NOT NULL)
+- `titulo_puesto` (VARCHAR NOT NULL)
+- `perfil_asignado` (VARCHAR NOT NULL) — `DEV`, `IT`, `MOD_OPS`
+- `idioma` (VARCHAR(5) NOT NULL) — `ES`, `EN`
+- `cv_archivo` (VARCHAR NOT NULL) — nombre exacto de uno de los 6 PDFs
+- `modalidad` (VARCHAR NOT NULL) — `BARCELONA_PRESENCIAL`, `BARCELONA_HIBRIDO`, `REMOTO_ESPANA`, `OTRA`
+- `ubicacion` (VARCHAR)
+- `nivel` (VARCHAR NOT NULL) — `JUNIOR`, `ENTRY_LEVEL`, `MID`, `SENIOR`, `NO_ESPECIFICADO`
+- `horas_semanales` (NUMERIC(4,1), nullable) — ej. 40.0, 37.5, 30.0
+- `tipo_jornada` (VARCHAR NOT NULL) — `COMPLETA`, `PARCIAL`, `INTENSIVA`, `TURNOS`, `NO_ESPECIFICADA`
+- `tipo_contrato` (VARCHAR NOT NULL) — `INDEFINIDO`, `FIJO_DISCONTINUO`, `TEMPORAL`, `FORMATIVO`, `PRACTICAS_CURRICULARES`, `AUTONOMO_B2B`, `NO_ESPECIFICADO`
+- `salario_min` (NUMERIC(10,2), nullable)
+- `salario_max` (NUMERIC(10,2), nullable)
+- `moneda` (VARCHAR(10) DEFAULT 'EUR')
+- `salario_explicito` (BOOLEAN NOT NULL DEFAULT FALSE)
+- `tecnologias` (TEXT[]) — array de tecnologías/herramientas detectadas
+- `score_compatibilidad` (INT NOT NULL CHECK (score_compatibilidad BETWEEN 0 AND 100))
+- `desglose_score` (JSONB NOT NULL)
+- `probabilidad_llamada` (VARCHAR NOT NULL) — `ALTA`, `MEDIA`, `BAJA`
+- `borrador_presentacion` (TEXT)
+- `estado` (VARCHAR NOT NULL DEFAULT 'DETECTADA') — `DETECTADA`, `LISTA_PARA_REVISAR`, `APLICADA`, `PRUEBA_TECNICA`, `ENTREVISTA`, `OFERTA`, `CONTRATADO`, `DESCARTADA`
+- `motivo_descarte` (TEXT, nullable)
+- `fecha_publicacion` (DATE, nullable)
+- `fecha_deteccion` (TIMESTAMP NOT NULL DEFAULT NOW())
+- `fecha_aplicacion` (TIMESTAMP, nullable)
+- `notas_usuario` (TEXT, nullable)
+
+### Tabla `cuentas_portales`
+- `id` (SERIAL PK)
+- `portal` (VARCHAR UNIQUE NOT NULL)
+- `usuario_email` (VARCHAR NOT NULL)
+- `metodo_acceso` (VARCHAR NOT NULL) — `PASSWORD`, `GOOGLE_OAUTH`, `GITHUB_OAUTH`, `MAGIC_LINK`
+- `url_login` (TEXT NOT NULL)
+- `referencia_gestor_claves` (VARCHAR NOT NULL) — ej. "Bitwarden - InfoJobs"
+- `notas` (TEXT, nullable)
+- `actualizado_en` (TIMESTAMP NOT NULL DEFAULT NOW())
+
+### Tabla `historial_estados`
+- `id` (SERIAL PK)
+- `oferta_id` (INT FK -> `ofertas.id` ON DELETE RESTRICT)
+- `estado_anterior` (VARCHAR)
+- `estado_nuevo` (VARCHAR NOT NULL)
+- `cambiado_en` (TIMESTAMP NOT NULL DEFAULT NOW())
+- `comentario` (TEXT, nullable)
+
+## 4. Fórmula de Compatibilidad (100 puntos)
+- **Encaje de rol y tareas (30 pts):** coincidencia con Backend/Java, IT/Sistemas/QA o Moderación/OSINT sin tareas excluidas.
+- **Tecnologías y herramientas (25 pts):** coincidencia con stack real (Java, SQL, PostgreSQL, Linux, Docker, Git, Maven, herramientas de moderación/análisis).
+- **Nivel y experiencia (15 pts):** Junior / sin experiencia previa / 0–2 años.
+- **Contrato, jornada y salario (15 pts):** indefinido/formativo, jornada completa (37.5–40h) y salario acorde (≥ 21.000–22.000 € brutos/año) o condiciones transparentes.
+- **Ubicación, modalidad e idioma (15 pts):** Barcelona o 100 % remoto en España + idioma cubierto por los 6 PDFs.
+- Umbral: si `score_compatibilidad >= 90` y pasa todos los filtros de exclusión, asignar automáticamente estado `LISTA_PARA_REVISAR` y generar borrador de presentación basado estrictamente en el CV asignado.
+## 5. Flujo de Trabajo y Control de Fases
+- El plan de construcción por etapas está definido en `tasks.md`.
+- Ejecuta únicamente una fase por turno cuando el usuario lo indique, verifica que todo compila y pasa pruebas, y **detente** esperando revisión explícita antes de iniciar la siguiente fase.
