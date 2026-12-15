@@ -44,6 +44,9 @@ final class FakeJobApis {
         } else if (path.equals("/v1/boards/ratelimited/jobs")) {
             status = 429;
             json = "{}";
+        } else if (path.equals("/api/v0/search/jobs") && query.contains("query=qa") && query.contains("page=1")
+                && query.contains("expand=")) {
+            json = GETONBOARD;
         } else if (path.equals("/v0/postings/lodgify")) {
             json = LEVER;
         } else if (path.equals("/v1/api/jobs/es/search/1") && query.contains("app_id=test-id")) {
@@ -72,6 +75,25 @@ final class FakeJobApis {
                "absolute_url": "https://boards.greenhouse.io/acme/jobs/2",
                "location": {"name": "New York, NY"}, "content": "&lt;p&gt;Java&lt;/p&gt;"}
             ]}
+            """;
+
+    private static final String GETONBOARD = """
+            {"data": [
+              {"id": "qa-junior-acme-remote", "type": "job",
+               "links": {"public_url": "https://www.getonbrd.com/jobs/qa-junior-acme-remote"},
+               "attributes": {"title": "QA Tester", "remote": true, "remote_modality": "fully_remote", "countries": ["Remote"],
+                 "published_at": 1765360800, "seniority": {"data": {"id": 2, "type": "seniority"}},
+                 "min_salary": 1500, "max_salary": 1800,
+                 "description": "<p>Pruebas manuales y casos de prueba con Jira y Selenium.</p>",
+                 "functions": "<ul><li>Testing de regresión</li></ul>", "desirable": null, "benefits": null,
+                 "company": {"data": {"id": "acme", "type": "company", "attributes": {"name": "Acme QA"}}}}},
+              {"id": "qa-santiago", "type": "job",
+               "links": {"public_url": "https://www.getonbrd.com/jobs/qa-santiago"},
+               "attributes": {"title": "QA Analyst", "remote": false, "countries": ["Chile"],
+                 "seniority": {"data": {"id": 3, "type": "seniority"}}, "description": "<p>Presencial en Santiago.</p>",
+                 "company": {"data": {"id": "b", "type": "company", "attributes": {"name": "Beta"}}}}}
+            ],
+             "meta": {"page": 1, "per_page": 50, "total_pages": 1}}
             """;
 
     private static final String LEVER = """

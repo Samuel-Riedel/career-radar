@@ -18,7 +18,7 @@ const LABELS = {
   UNDER_30: 'Menos de 30 h', FROM_30_TO_37: '30 a 37 h', FROM_37_5_TO_40: '37,5 a 40 h', OVER_40: 'Más de 40 h', NOT_SPECIFIED: 'No especificadas',
   UNDER_18K: '< 18k', FROM_18K_TO_21K: '18k–21k', FROM_21K_TO_24K: '21k–24k', FROM_24K_TO_28K: '24k–28k', FROM_28K_TO_35K: '28k–35k', FROM_35K: '≥ 35k',
   DETECTED: 'Detectadas', APPLIED: 'Aplicadas', TEST_OR_INTERVIEW: 'Prueba técnica o entrevista', OFFER: 'Oferta recibida', HIRED: 'Contratado',
-  ADZUNA: 'Adzuna', JOOBLE: 'Jooble', GREENHOUSE: 'Greenhouse (empresa)', LEVER: 'Lever (empresa)',
+  ADZUNA: 'Adzuna', JOOBLE: 'Jooble', GREENHOUSE: 'Greenhouse (empresa)', LEVER: 'Lever (empresa)', GETONBRD: 'Get on Board',
   OK: 'OK', ERROR: 'Error', BLOCKED: 'Bloqueada por el sitio', NO_KEY: 'Falta la clave',
   rol: 'Rol y tareas', tecnologias: 'Tecnologías', nivel: 'Nivel y experiencia', condiciones: 'Contrato, jornada y salario', ubicacion: 'Ubicación e idioma',
 };
@@ -28,5 +28,7 @@ export const label = key => LABELS[key] ?? key ?? '—';
 /** States the user can move an offer to (the system never moves it to APLICADA by itself). */
 export const STATES = ['DETECTADA', 'LISTA_PARA_REVISAR', 'APLICADA', 'PRUEBA_TECNICA', 'ENTREVISTA', 'OFERTA', 'CONTRATADO', 'DESCARTADA', 'CADUCADA'];
 export const PROFILES = ['DEV', 'IT', 'MOD_OPS', 'CALL_CENTER'];
-export const SOURCE_KINDS = ['ADZUNA', 'JOOBLE', 'GREENHOUSE', 'LEVER'];
+export const SOURCE_KINDS = ['ADZUNA', 'JOOBLE', 'GETONBRD', 'GREENHOUSE', 'LEVER'];
+/** Sources whose API takes a place; the others are filtered to Barcelona / Spain / remote. */
+export const KINDS_WITH_LOCATION = ['ADZUNA', 'JOOBLE'];
 export const ACCESS_METHODS = ['PASSWORD', 'GOOGLE_OAUTH', 'GITHUB_OAUTH', 'MAGIC_LINK'];

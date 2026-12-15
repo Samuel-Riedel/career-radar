@@ -1,7 +1,7 @@
 // "Búsqueda" tab: the automatic search sources, their last result and a button to run now.
 import { api } from './api.js';
 import { el, clear, toast, format } from './dom.js';
-import { label, SOURCE_KINDS } from './labels.js';
+import { label, SOURCE_KINDS, KINDS_WITH_LOCATION } from './labels.js';
 
 let poll;
 
@@ -64,7 +64,7 @@ function sourcesPanel(sources, status, root) {
         return el('tr', {},
           el('td', { text: label(src.kind) }),
           el('td', { text: src.target }),
-          el('td', { text: src.location ?? (src.kind === 'GREENHOUSE' || src.kind === 'LEVER' ? 'Barcelona / España / remoto' : 'Toda España') }),
+          el('td', { text: src.location ?? (KINDS_WITH_LOCATION.includes(src.kind) ? 'Toda España' : 'Barcelona / España / remoto') }),
           el('td', { className: 'small', text: format.dateTime(src.lastRunAt) }),
           el('td', { className: 'small' }, result),
           el('td', {}, el('label', { className: 'switch' }, box)));
@@ -78,7 +78,7 @@ function newSourceForm(root) {
   const form = el('form', { className: 'form' },
     el('label', {}, 'Tipo', kind), el('label', {}, 'Búsqueda o tablero', target), el('label', {}, 'Lugar', location),
     el('button', { className: 'btn btn-primary', type: 'submit', text: 'Añadir fuente' }));
-  kind.addEventListener('change', () => { location.disabled = kind.value === 'GREENHOUSE' || kind.value === 'LEVER'; });
+  kind.addEventListener('change', () => { location.disabled = !KINDS_WITH_LOCATION.includes(kind.value); });
   form.addEventListener('submit', async e => {
     e.preventDefault();
     try {
@@ -90,6 +90,6 @@ function newSourceForm(root) {
     }
   });
   return el('section', { className: 'panel' }, el('h3', { text: 'Añadir fuente' }),
-    el('p', { className: 'small muted', text: 'Adzuna y Jooble: palabras clave + lugar. Greenhouse y Lever: el nombre del tablero público de una empresa (de su URL de empleo).' }),
+    el('p', { className: 'small muted', text: 'Adzuna y Jooble: palabras clave + lugar. Get on Board: palabras clave (guarda solo remoto o España). Greenhouse y Lever: el nombre del tablero público de una empresa (de su URL de empleo).' }),
     form);
 }

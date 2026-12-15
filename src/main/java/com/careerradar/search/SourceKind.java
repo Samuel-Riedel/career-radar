@@ -14,7 +14,12 @@ public enum SourceKind {
     /** Public Greenhouse job board of one company (no key). */
     GREENHOUSE("Greenhouse", CanalEnvio.ATS_EXTERNO, true),
     /** Public Lever job board of one company (no key). */
-    LEVER("Lever", CanalEnvio.ATS_EXTERNO, true);
+    LEVER("Lever", CanalEnvio.ATS_EXTERNO, true),
+    /**
+     * Get on Board public API (no key; its robots.txt allows search use). Keyword search with
+     * no place parameter, mostly Latin America, so it is location-filtered like a company board.
+     */
+    GETONBRD("Get on Board", CanalEnvio.PORTAL_INTERNO, false);
 
     private final String portalName;
     private final CanalEnvio channel;
@@ -35,12 +40,21 @@ public enum SourceKind {
         return channel;
     }
 
-    /**
-     * Company boards list every office worldwide, so their offers are kept only when the
-     * location is Barcelona, Spain or remote (see {@link LocationFilter}). Keyword searches
-     * are already limited to a place by the API.
-     */
+    /** The target is a company board slug (Greenhouse, Lever) rather than keywords. */
     public boolean companyBoard() {
         return companyBoard;
+    }
+
+    /** Only Adzuna and Jooble take a place in the query; the rest ignore the location column. */
+    public boolean acceptsLocation() {
+        return this == ADZUNA || this == JOOBLE;
+    }
+
+    /**
+     * Sources that are not limited to a place by their API list offers from everywhere, so
+     * they are kept only when the location is Barcelona, Spain or remote (see {@link LocationFilter}).
+     */
+    public boolean filtersByLocation() {
+        return !acceptsLocation();
     }
 }
