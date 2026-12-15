@@ -1,0 +1,95 @@
+package com.careerradar.analisis;
+
+import static com.careerradar.analisis.Ofertas.oferta;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import com.careerradar.cv.CvEstatico;
+import com.careerradar.dominio.Idioma;
+import com.careerradar.dominio.Perfil;
+
+class ClasificadorYIdiomaTest {
+
+    private final ClasificadorPerfil clasificador = new ClasificadorPerfil();
+    private final DetectorIdioma idioma = new DetectorIdioma();
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "Desarrollador/a Backend Java Junior | Trabajarás con Spring Boot y APIs REST | DEV",
+            "Junior Software Engineer | Java microservices | DEV",
+            "Técnico/a de Sistemas | Administración de sistemas Linux y redes | IT",
+            "QA Tester Junior | Casos de prueba y pruebas manuales | IT",
+            "Moderador/a de contenido | Revisión según políticas de contenido | MOD_OPS",
+            "Trust & Safety Analyst | Investigations and harmful content | MOD_OPS",
+            "Analista OSINT | Investigación en fuentes abiertas | MOD_OPS",
+            "Teleoperador/a | Atención al cliente de una compañía eléctrica | CALL_CENTER",
+            "Customer Service Agent | Handling inbound calls from customers | CALL_CENTER"})
+    void asignaElPerfil(String titulo, String descripcion, Perfil esperado) {
+        assertThat(clasificador.clasificar(oferta(titulo, descripcion)).perfil()).contains(esperado);
+    }
+
+    @Test
+    void elTituloPesaMasQueLaDescripcion() {
+        // La descripción menciona sistemas y redes, pero el título dice desarrollador.
+        var r = clasificador.clasificar(oferta("Desarrollador Java", "Conocimientos de sistemas y redes"));
+        assertThat(r.perfil()).contains(Perfil.DEV);
+        assertThat(r.enTitulo()).isTrue();
+    }
+
+    @Test
+    void ofertaMixtaConTelefonoEsCallCenter() {
+        // IT encaja, pero pide atención telefónica: soporte mixto => CALL_CENTER.
+        var r = clasificador.clasificar(oferta("Técnico de soporte IT", "Resolución de incidencias y atención telefónica a usuarios"));
+        assertThat(r.perfil()).contains(Perfil.CALL_CENTER);
+    }
+
+    @Test
+    void telefonoNegadoNoEsCallCenter() {
+        var r = clasificador.clasificar(oferta("Técnico de sistemas", "Administración de sistemas, sin atención telefónica"));
+        assertThat(r.perfil()).contains(Perfil.IT);
+    }
+
+    @Test
+    void sinSenalesNoHayPerfil() {
+        assertThat(clasificador.clasificar(oferta("Camarero/a", "Servicio de sala en restaurante")).perfil()).isEmpty();
+    }
+
+    @Test
+    void noConfundePalabrasParciales() {
+        // "javascript" no es "java"; "springfield" no es "spring".
+        var r = clasificador.clasificar(oferta("Diseñador gráfico", "javascript en Springfield"));
+        assertThat(r.perfil()).isEmpty();
+    }
+
+    @Test
+    void detectaEspanol() {
+        assertThat(idioma.detectar(oferta("Desarrollador Java",
+                "Buscamos una persona para nuestro equipo de desarrollo con experiencia en Java y SQL.")))
+                .isEqualTo(Idioma.ES);
+    }
+
+    @Test
+    void detectaIngles() {
+        assertThat(idioma.detectar(oferta("Java Developer",
+                "We are looking for a developer to join our team. You will work with Java and SQL.")))
+                .isEqualTo(Idioma.EN);
+    }
+
+    @Test
+    void empateOVacioEsEspanol() {
+        assertThat(idioma.detectar(oferta("Java", null))).isEqualTo(Idioma.ES);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "DEV, ES, CV_Dev_ES.pdf", "DEV, EN, CV_Dev_EN.pdf",
+            "IT, ES, CV_IT_ES.pdf", "IT, EN, CV_IT_EN.pdf",
+            "MOD_OPS, ES, CV_ModOps_ES.pdf", "MOD_OPS, EN, CV_ModOps_EN.pdf",
+            "CALL_CENTER, ES, CV_CallCenter_ES.pdf", "CALL_CENTER, EN, CV_CallCenter_EN.pdf"})
+    void cadaPerfilEIdiomaTieneSuCv(Perfil perfil, Idioma idioma, String archivo) {
+        assertThat(CvEstatico.para(perfil, idioma).archivo()).isEqualTo(archivo);
+    }
+}

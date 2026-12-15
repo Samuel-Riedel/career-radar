@@ -10,7 +10,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
 /**
- * Al arrancar, revisa los 6 CVs y muestra una advertencia clara si falta alguno.
+ * Al arrancar, revisa los CVs y muestra una advertencia clara si falta alguno.
  * No detiene la aplicación: sin CVs se puede trabajar, pero no se asignarán
  * ofertas a un PDF que no existe (eso lo controlarán las fases siguientes).
  */
@@ -32,7 +32,7 @@ public class ComprobacionCvsAlArrancar implements ApplicationRunner {
         ultimoResultado = verificador.verificar(carpetaCvs);
 
         if (ultimoResultado.todoCorrecto()) {
-            log.info("CVs OK: los 6 PDFs estáticos están en {}", ultimoResultado.carpeta());
+            log.info("CVs OK: los {} PDFs estáticos están en {}", CvEstatico.values().length, ultimoResultado.carpeta());
             return;
         }
 
@@ -40,7 +40,7 @@ public class ComprobacionCvsAlArrancar implements ApplicationRunner {
                 .append("\n================ ADVERTENCIA: CVs INCOMPLETOS ================\n")
                 .append("Carpeta revisada: ").append(ultimoResultado.carpeta()).append('\n');
         ultimoResultado.incidencias().forEach(i -> aviso.append("  - ").append(i.mensaje()).append('\n'));
-        aviso.append("Coloca los 6 PDFs exactos en esa carpeta (sin renombrarlos) y reinicia.\n")
+        aviso.append("Coloca los PDFs exactos en esa carpeta (sin renombrarlos) y reinicia.\n")
                 .append("Las ofertas que necesiten un CV ausente no podrán prepararse.\n")
                 .append("==============================================================");
         log.warn(aviso.toString());

@@ -10,7 +10,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Comprueba que los 6 PDFs estáticos están en la carpeta de CVs.
+ * Comprueba que todos los PDFs estáticos ({@link CvEstatico}) están en la carpeta de CVs.
  * Solo lee: nunca crea, copia ni modifica archivos.
  */
 public class VerificadorCvs {

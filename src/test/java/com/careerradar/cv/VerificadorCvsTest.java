@@ -79,7 +79,7 @@ class VerificadorCvsTest {
         var resultado = verificador.verificar(carpeta.resolve("no-existe"));
         assertThat(resultado.incidencias().getFirst().problema())
                 .isEqualTo(VerificadorCvs.Problema.CARPETA_NO_EXISTE);
-        assertThat(resultado.cvsConProblema()).hasSize(6);
+        assertThat(resultado.cvsConProblema()).hasSize(CvEstatico.values().length);
     }
 
     @Test
