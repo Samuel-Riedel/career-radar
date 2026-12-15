@@ -44,23 +44,32 @@ public class ExtractorCondiciones {
 
     // ---------------------------------------------------------------- nivel
 
-    private static Set<Nivel> niveles(String palabras) {
+    /**
+     * Levels mentioned in a text. {@code inTitle}: words such as "intermediate" only mean the
+     * job's level in the title; in a description they usually describe a language level
+     * ("intermediate English"), so they are not read there.
+     */
+    private static Set<Nivel> niveles(String palabras, boolean inTitle) {
         Set<Nivel> n = EnumSet.noneOf(Nivel.class);
-        if (Texto.contiene(palabras, "senior") || Texto.contiene(palabras, "tech lead")
-                || Texto.contiene(palabras, "lead developer")) {
+        // "semi senior" is a mid level: remove it before looking for "senior".
+        String sinSemi = palabras.replace(" semi senior ", " semisenior ");
+        if (Texto.contiene(sinSemi, "senior") || Texto.contiene(sinSemi, "tech lead")
+                || Texto.contiene(sinSemi, "lead developer")) {
             n.add(Nivel.SENIOR);
         }
-        if (Texto.contiene(palabras, "mid") || Texto.contiene(palabras, "mid level")
-                || Texto.contiene(palabras, "semi senior") || Texto.contiene(palabras, "semisenior")) {
+        if (Texto.contiene(sinSemi, "mid") || Texto.contiene(sinSemi, "mid level")
+                || Texto.contiene(sinSemi, "semisenior") || Texto.contiene(sinSemi, "ssr")
+                || (inTitle && (Texto.contiene(sinSemi, "intermediate") || Texto.contiene(sinSemi, "intermedio")
+                        || Texto.contiene(sinSemi, "intermedia")))) {
             n.add(Nivel.MID);
         }
-        if (Texto.contiene(palabras, "junior") || Texto.contiene(palabras, "jr")) {
+        if (Texto.contiene(sinSemi, "junior") || Texto.contiene(sinSemi, "jr")) {
             n.add(Nivel.JUNIOR);
         }
-        if (Texto.contiene(palabras, "entry level") || Texto.contiene(palabras, "sin experiencia")
-                || Texto.contiene(palabras, "no experience required") || Texto.contiene(palabras, "trainee")
-                || Texto.contiene(palabras, "recien titulado") || Texto.contiene(palabras, "recien titulada")
-                || Texto.contiene(palabras, "graduate")) {
+        if (Texto.contiene(sinSemi, "entry level") || Texto.contiene(sinSemi, "sin experiencia")
+                || Texto.contiene(sinSemi, "no experience required") || Texto.contiene(sinSemi, "trainee")
+                || Texto.contiene(sinSemi, "recien titulado") || Texto.contiene(sinSemi, "recien titulada")
+                || Texto.contiene(sinSemi, "graduate")) {
             n.add(Nivel.ENTRY_LEVEL);
         }
         return n;
@@ -68,14 +77,14 @@ public class ExtractorCondiciones {
 
     /** El título manda; la descripción solo cuenta si menciona un único nivel. */
     static Nivel nivel(String titulo, String descripcion) {
-        Set<Nivel> enTitulo = niveles(titulo);
+        Set<Nivel> enTitulo = niveles(titulo, true);
         if (enTitulo.size() == 1) {
             return enTitulo.iterator().next();
         }
         if (enTitulo.size() > 1) {
             return Nivel.NO_ESPECIFICADO;
         }
-        Set<Nivel> enDescripcion = niveles(descripcion);
+        Set<Nivel> enDescripcion = niveles(descripcion, false);
         return enDescripcion.size() == 1 ? enDescripcion.iterator().next() : Nivel.NO_ESPECIFICADO;
     }
 

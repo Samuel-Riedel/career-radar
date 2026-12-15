@@ -115,6 +115,12 @@ class ExtractorCondicionesTest {
                 "Java Developer Jr, JUNIOR",
                 "Senior Java Engineer, SENIOR",
                 "Desarrollador Java Mid-level, MID",
+                "Java Backend Engineer Intermediate | CyberDefence | Barcelona (Hybrid), MID",
+                "Programador Java nivel intermedio, MID",
+                "Desarrolladora intermedia Java, MID",
+                "Desarrollador Java Semi Senior, MID",
+                "Desarrollador Java Semi-Senior, MID",
+                "Java Developer SSR, MID",
                 "Trainee Java, ENTRY_LEVEL"})
         void delTitulo(String titulo, Nivel esperado) {
             assertThat(de(titulo, "", null).nivel()).isEqualTo(esperado);
@@ -123,6 +129,13 @@ class ExtractorCondicionesTest {
         @Test
         void elTituloGanaALaDescripcion() {
             assertThat(de("Desarrollador Junior", "Te acompañará un equipo senior", null).nivel()).isEqualTo(Nivel.JUNIOR);
+        }
+
+        @Test
+        void intermediateInTheDescriptionIsUsuallyALanguageLevel() {
+            assertThat(de("Desarrollador Java", "Inglés nivel intermedio. Intermediate English.", null).nivel())
+                    .isEqualTo(Nivel.NO_ESPECIFICADO);
+            assertThat(de("Desarrollador Java Junior", "Intermediate English", null).nivel()).isEqualTo(Nivel.JUNIOR);
         }
 
         @Test

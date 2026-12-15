@@ -109,6 +109,13 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .badge { display: inline-flex; gap: .3rem; align-items: center; padding: .1rem .5rem; border-radius: 6px; font-size: .78rem; font-weight: 600; border: 1px solid var(--border); }
 .badge-ready { border-color: var(--good); color: var(--good-text); }
 .badge-cold { border-color: var(--serious); }
+/* Level badge: colour + icon + text (never colour alone). */
+.badge-level { --lvl: var(--muted-bar); border-color: var(--lvl); background: color-mix(in srgb, var(--lvl) 16%, var(--surface-1)); color: var(--text-primary); }
+.badge-level::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: var(--lvl); }
+.level-junior { --lvl: var(--good); }
+.level-unknown { --lvl: var(--muted-bar); }
+.level-mid { --lvl: var(--serious); }
+.level-senior { --lvl: var(--critical); }
 .draft textarea { width: 100%; min-height: 6rem; resize: vertical; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--border); }
 details > summary { cursor: pointer; color: var(--accent); margin-top: .5rem; }

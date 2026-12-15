@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { el, clear, externalLink, toast, copyText, format } from './dom.js';
 import { label, STATES, PROFILES } from './labels.js';
 
-const filters = { estado: 'DETECTADA,LISTA_PARA_REVISAR', nivel: 'JUNIOR,ENTRY_LEVEL,NO_ESPECIFICADO', ventasEnFrio: 'INCLUIR', scoreMinimo: '0', limite: '50', perfil: '' };
+const filters = { estado: 'DETECTADA,LISTA_PARA_REVISAR', nivel: '', ventasEnFrio: 'INCLUIR', scoreMinimo: '0', limite: '50', perfil: '' };
 let cvStatus = new Map();
 
 export async function renderQueue(root) {
@@ -27,9 +27,9 @@ function filterBar(root) {
     ], 'Estado'),
     select('perfil', [['', 'Todas'], ...PROFILES.map(p => [p, label(p)])], 'Categoría'),
     select('nivel', [
-      ['JUNIOR,ENTRY_LEVEL,NO_ESPECIFICADO', 'Junior o sin especificar'],
-      ['JUNIOR,ENTRY_LEVEL', 'Solo junior y sin experiencia'],
       ['', 'Todos'],
+      ['JUNIOR,ENTRY_LEVEL,NO_ESPECIFICADO', 'Ocultar mid y senior'],
+      ['JUNIOR,ENTRY_LEVEL', 'Solo junior'],
     ], 'Nivel'),
     select('ventasEnFrio', [['INCLUIR', 'Mostrar'], ['EXCLUIR', 'Ocultar'], ['SOLO', 'Solo ventas en frío']], 'Ventas en frío'),
     el('label', {}, 'Puntuación mínima',
@@ -85,6 +85,7 @@ function offerCard(o, reload) {
     el('div', {},
       el('div', { className: 'row' },
         el('span', { className: 'offer-title', text: o.tituloPuesto }),
+        levelBadge(o.nivel),
         o.estado === 'LISTA_PARA_REVISAR' ? el('span', { className: 'badge badge-ready', text: '✓ Lista para revisar' }) : el('span', { className: 'badge', text: label(o.estado) }),
         o.esVentaEnFrio ? el('span', { className: 'badge badge-cold', text: '☎ Ventas en frío' }) : null),
       el('div', { className: 'muted', text: `${o.empresa} · ${o.portalOrigen}` }),
@@ -94,6 +95,20 @@ function offerCard(o, reload) {
       draftBlock(o),
       detailBlock(o),
       stateBlock(o, reload)));
+}
+
+/** Level at a glance: green junior, grey not stated, orange mid, red senior. */
+const LEVEL_BADGES = {
+  JUNIOR: ['level-junior', 'Junior'],
+  ENTRY_LEVEL: ['level-junior', 'Junior · sin experiencia'],
+  NO_ESPECIFICADO: ['level-unknown', 'Nivel no indicado'],
+  MID: ['level-mid', 'Mid'],
+  SENIOR: ['level-senior', 'Senior'],
+};
+
+function levelBadge(level) {
+  const [cls, text] = LEVEL_BADGES[level] ?? LEVEL_BADGES.NO_ESPECIFICADO;
+  return el('span', { className: `badge badge-level ${cls}`, text, attrs: { title: `Nivel: ${text}` } });
 }
 
 function cvBlock(o, cvReady) {
