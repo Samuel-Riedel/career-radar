@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { el, clear, externalLink, toast, copyText, format } from './dom.js';
 import { label, STATES, PROFILES } from './labels.js';
 
-const filters = { estado: 'DETECTADA,LISTA_PARA_REVISAR', ventasEnFrio: 'INCLUIR', scoreMinimo: '0', limite: '50', perfil: '' };
+const filters = { estado: 'DETECTADA,LISTA_PARA_REVISAR', nivel: 'JUNIOR,ENTRY_LEVEL,NO_ESPECIFICADO', ventasEnFrio: 'INCLUIR', scoreMinimo: '0', limite: '50', perfil: '' };
 let cvStatus = new Map();
 
 export async function renderQueue(root) {
@@ -26,6 +26,11 @@ function filterBar(root) {
       ['CADUCADA', 'Ya no existen'],
     ], 'Estado'),
     select('perfil', [['', 'Todas'], ...PROFILES.map(p => [p, label(p)])], 'Categoría'),
+    select('nivel', [
+      ['JUNIOR,ENTRY_LEVEL,NO_ESPECIFICADO', 'Junior o sin especificar'],
+      ['JUNIOR,ENTRY_LEVEL', 'Solo junior y sin experiencia'],
+      ['', 'Todos'],
+    ], 'Nivel'),
     select('ventasEnFrio', [['INCLUIR', 'Mostrar'], ['EXCLUIR', 'Ocultar'], ['SOLO', 'Solo ventas en frío']], 'Ventas en frío'),
     el('label', {}, 'Puntuación mínima',
       el('input', { type: 'number', min: 0, max: 100, value: filters.scoreMinimo, attrs: { style: 'width:6rem' },

@@ -184,6 +184,31 @@ class ApiOfertasTest extends PruebaApi {
     }
 
     @Nested
+    class LevelFilter {
+
+        @Test
+        void hidesMidAndSeniorOrShowsOnlyJunior() throws Exception {
+            crear(ofertaIdeal("https://x.com/junior"));
+            crear(oferta("https://x.com/senior", "B", "Senior Java Developer",
+                    "Java en Barcelona. Más de 5 años de experiencia.", "Barcelona"));
+            crear(oferta("https://x.com/sin-nivel", "C", "Desarrollador Java", "Java en Barcelona", "Barcelona"));
+            assertThat(jdbc.queryForList("SELECT nivel FROM ofertas ORDER BY url_oferta", String.class))
+                    .containsExactly("JUNIOR", "SENIOR", "NO_ESPECIFICADO");
+
+            getUrl("/api/ofertas/cola").andExpect(jsonPath("$", hasSize(3)));
+            getUrl("/api/ofertas/cola?nivel=JUNIOR,ENTRY_LEVEL,NO_ESPECIFICADO")
+                    .andExpect(jsonPath("$", hasSize(2)))
+                    .andExpect(jsonPath("$[?(@.nivel == 'SENIOR')]", hasSize(0)));
+            getUrl("/api/ofertas/cola?nivel=JUNIOR,ENTRY_LEVEL")
+                    .andExpect(jsonPath("$", hasSize(1)))
+                    .andExpect(jsonPath("$[0].nivel").value("JUNIOR"));
+            getUrl("/api/ofertas/cola?nivel=EXPERTO").andExpect(status().isBadRequest());
+            // Only a view filter: nothing is deleted.
+            assertThat(contar("ofertas")).isEqualTo(3);
+        }
+    }
+
+    @Nested
     class CambioDeEstado {
 
         @Test
