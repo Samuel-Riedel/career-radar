@@ -15,6 +15,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.careerradar.dedup.ClaveDeduplicacion;
+
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 
 /**
@@ -132,7 +134,11 @@ class SchemaSqlTest {
     void noGuardaSalarioSiNoEsExplicito() throws Exception {
         assertThatThrownBy(() -> sql(ofertaCon("https://a/1", "Acme", "X", "salario_min", "22000")))
                 .hasMessageContaining("chk_ofertas_salario_sin_inventar");
-        sql(ofertaCon("https://a/2", "Acme", "Y", "salario_explicito, salario_min", "TRUE, 22000"));
+        // Con salario hay que decir si venía anual o mensual.
+        assertThatThrownBy(() -> sql(ofertaCon("https://a/2", "Acme", "Y", "salario_explicito, salario_min", "TRUE, 22000")))
+                .hasMessageContaining("chk_ofertas_salario_periodo_coherente");
+        sql(ofertaCon("https://a/3", "Acme", "Z", "salario_explicito, salario_min, salario_periodo_origen",
+                "TRUE, 18000, 'MENSUAL'"));
         assertThat(contar("ofertas")).isEqualTo(1);
     }
 
@@ -178,5 +184,102 @@ class SchemaSqlTest {
                 INSERT INTO cuentas_portales (portal, usuario_email, metodo_acceso, url_login, referencia_gestor_claves)
                 VALUES ('InfoJobs', 'yo@example.com', 'CONTRASENA', 'https://x', 'Bitwarden - InfoJobs')
                 """)).hasMessageContaining("chk_cuentas_metodo_acceso");
+    }
+
+    @Test
+    void elHashDeJavaCoincideConElDePostgres() throws Exception {
+        String empresa = "  Ácme\tSoluciones  S.L. ";
+        String titulo = "Desarrollador/a   BACKEND Junior";
+        String portal = " InfoJobs";
+        try (var ps = con.prepareStatement("""
+                INSERT INTO ofertas (url_oferta, portal_origen, canal_envio, empresa, titulo_puesto,
+                    perfil_asignado, idioma, cv_archivo, modalidad, score_compatibilidad,
+                    desglose_score, probabilidad_llamada)
+                VALUES ('https://a/1', ?, 'PORTAL_INTERNO', ?, ?, 'DEV', 'ES', 'CV_Dev_ES.pdf',
+                    'BARCELONA_HIBRIDO', 75, '{}', 'MEDIA')
+                RETURNING hash_dedup
+                """)) {
+            ps.setString(1, portal);
+            ps.setString(2, empresa);
+            ps.setString(3, titulo);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                assertThat(rs.getString(1)).isEqualTo(ClaveDeduplicacion.hash(empresa, titulo, portal));
+            }
+        }
+    }
+
+    @Test
+    void ventaEnFrioPorDefectoFalseYRemotoInternacionalValido() throws Exception {
+        sql(ofertaCon("https://a/1", "Acme", "X", "modalidad", "'REMOTO_INTERNACIONAL'")
+                .replace(", 'BARCELONA_HIBRIDO', 75,", ", 75,")
+                .replace("cv_archivo, modalidad, score", "cv_archivo, score"));
+        sql(ofertaCon("https://a/2", "Acme", "Y", "es_venta_en_frio", "TRUE"));
+        try (Statement st = con.createStatement(); ResultSet rs = st.executeQuery(
+                "SELECT url_oferta, es_venta_en_frio, modalidad FROM ofertas ORDER BY url_oferta")) {
+            rs.next();
+            assertThat(rs.getBoolean("es_venta_en_frio")).isFalse();
+            assertThat(rs.getString("modalidad")).isEqualTo("REMOTO_INTERNACIONAL");
+            rs.next();
+            assertThat(rs.getBoolean("es_venta_en_frio")).isTrue();
+        }
+    }
+
+    @Test
+    void callCenterUsaSuPropioCv() throws Exception {
+        sql(oferta("https://a/1", "Acme", "Teleoperador")
+                .replace("'DEV', 'ES', 'CV_Dev_ES.pdf'", "'CALL_CENTER', 'ES', 'CV_CallCenter_ES.pdf'"));
+        assertThatThrownBy(() -> sql(oferta("https://a/2", "Acme", "Otro")
+                .replace("'DEV', 'ES', 'CV_Dev_ES.pdf'", "'CALL_CENTER', 'ES', 'CV_IT_ES.pdf'")))
+                .hasMessageContaining("chk_ofertas_cv_coherente");
+    }
+
+    @Test
+    void dominiosBloqueadosIniciales() throws Exception {
+        try (Statement st = con.createStatement(); ResultSet rs = st.executeQuery(
+                "SELECT dominio FROM dominios_bloqueados WHERE activo ORDER BY dominio")) {
+            rs.next();
+            assertThat(rs.getString(1)).isEqualTo("jobleads.com");
+            rs.next();
+            assertThat(rs.getString(1)).isEqualTo("trabajo.org");
+            assertThat(rs.next()).isFalse();
+        }
+    }
+
+    @Test
+    void dominiosBloqueadosSeEditanSinPerderLoEditadoAlReaplicar() throws Exception {
+        sql("INSERT INTO dominios_bloqueados (dominio, motivo) VALUES ('ejemplo-malo.com', 'spam')");
+        sql("UPDATE dominios_bloqueados SET activo = false WHERE dominio = 'jobleads.com'");
+        sql(schemaSql);
+        sql("SET search_path TO career_radar");
+        assertThat(contar("dominios_bloqueados")).isEqualTo(3);
+        try (Statement st = con.createStatement(); ResultSet rs = st.executeQuery(
+                "SELECT activo FROM dominios_bloqueados WHERE dominio = 'jobleads.com'")) {
+            rs.next();
+            assertThat(rs.getBoolean(1)).isFalse();
+        }
+    }
+
+    @Test
+    void dominioConFormatoIncorrectoSeRechaza() {
+        for (String malo : new String[] {"https://jobleads.com", "www.jobleads.com", "JobLeads.com", "jobleads.com/es", "jobleads"}) {
+            assertThatThrownBy(() -> sql("INSERT INTO dominios_bloqueados (dominio) VALUES ('" + malo + "')"))
+                    .as(malo)
+                    .hasMessageContaining("chk_dominios_formato");
+        }
+    }
+
+    @Test
+    void categoriasInicialesConCallCenterDesactivada() throws Exception {
+        try (Statement st = con.createStatement(); ResultSet rs = st.executeQuery(
+                "SELECT codigo FROM categorias_config WHERE activa ORDER BY codigo")) {
+            StringBuilder activas = new StringBuilder();
+            while (rs.next()) {
+                activas.append(rs.getString(1)).append(' ');
+            }
+            assertThat(activas.toString().strip()).isEqualTo("DEV IT MOD_OPS");
+        }
+        assertThatThrownBy(() -> sql("UPDATE categorias_config SET cv_es_default = 'CV_Dev_ES.pdf' WHERE codigo = 'IT'"))
+                .hasMessageContaining("chk_categorias_cv");
     }
 }

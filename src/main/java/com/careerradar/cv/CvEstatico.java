@@ -1,32 +1,48 @@
 package com.careerradar.cv;
 
+import com.careerradar.dominio.Idioma;
+import com.careerradar.dominio.Perfil;
+
 /**
- * Los 6 CVs estáticos y verificados. Son los ÚNICOS archivos que el sistema
+ * Los CVs estáticos y verificados. Son los ÚNICOS archivos que el sistema
  * puede asignar a una oferta; nunca se generan ni modifican.
+ * Los 6 originales más los 2 de CALL_CENTER (pendientes de crear por Samuel).
  */
 public enum CvEstatico {
-    DEV_ES("DEV", "ES", "CV_Dev_ES.pdf"),
-    DEV_EN("DEV", "EN", "CV_Dev_EN.pdf"),
-    IT_ES("IT", "ES", "CV_IT_ES.pdf"),
-    IT_EN("IT", "EN", "CV_IT_EN.pdf"),
-    MOD_OPS_ES("MOD_OPS", "ES", "CV_ModOps_ES.pdf"),
-    MOD_OPS_EN("MOD_OPS", "EN", "CV_ModOps_EN.pdf");
+    DEV_ES(Perfil.DEV, Idioma.ES, "CV_Dev_ES.pdf"),
+    DEV_EN(Perfil.DEV, Idioma.EN, "CV_Dev_EN.pdf"),
+    IT_ES(Perfil.IT, Idioma.ES, "CV_IT_ES.pdf"),
+    IT_EN(Perfil.IT, Idioma.EN, "CV_IT_EN.pdf"),
+    MOD_OPS_ES(Perfil.MOD_OPS, Idioma.ES, "CV_ModOps_ES.pdf"),
+    MOD_OPS_EN(Perfil.MOD_OPS, Idioma.EN, "CV_ModOps_EN.pdf"),
+    CALL_CENTER_ES(Perfil.CALL_CENTER, Idioma.ES, "CV_CallCenter_ES.pdf"),
+    CALL_CENTER_EN(Perfil.CALL_CENTER, Idioma.EN, "CV_CallCenter_EN.pdf");
 
-    private final String perfil;
-    private final String idioma;
+    private final Perfil perfil;
+    private final Idioma idioma;
     private final String archivo;
 
-    CvEstatico(String perfil, String idioma, String archivo) {
+    CvEstatico(Perfil perfil, Idioma idioma, String archivo) {
         this.perfil = perfil;
         this.idioma = idioma;
         this.archivo = archivo;
     }
 
-    public String perfil() {
+    /** El único CV que corresponde a un perfil + idioma (hay exactamente uno por combinación). */
+    public static CvEstatico para(Perfil perfil, Idioma idioma) {
+        for (CvEstatico cv : values()) {
+            if (cv.perfil == perfil && cv.idioma == idioma) {
+                return cv;
+            }
+        }
+        throw new IllegalStateException("No hay CV para " + perfil + "/" + idioma);
+    }
+
+    public Perfil perfil() {
         return perfil;
     }
 
-    public String idioma() {
+    public Idioma idioma() {
         return idioma;
     }
 

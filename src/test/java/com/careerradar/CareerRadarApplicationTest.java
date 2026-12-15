@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import com.careerradar.cv.ComprobacionCvsAlArrancar;
+import com.careerradar.cv.CvEstatico;
 
 @SpringBootTest(properties = "career-radar.cvs.dir=target/cvs-de-prueba-inexistente")
 class CareerRadarApplicationTest {
@@ -17,6 +18,6 @@ class CareerRadarApplicationTest {
     @Test
     void arrancaAunqueFaltenCvsYLosRevisa() {
         assertThat(comprobacion.ultimoResultado()).isNotNull();
-        assertThat(comprobacion.ultimoResultado().cvsConProblema()).hasSize(6);
+        assertThat(comprobacion.ultimoResultado().cvsConProblema()).hasSize(CvEstatico.values().length);
     }
 }

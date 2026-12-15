@@ -32,6 +32,60 @@ CREATE TABLE IF NOT EXISTS cuentas_portales (
 );
 
 -- -----------------------------------------------------------------------------
+-- dominios_bloqueados: lista negra editable desde la aplicación (sin tocar Java).
+-- Bloquea también los subdominios (trabajo.org bloquea es.trabajo.org).
+-- Para "quitar" un dominio se pone activo = false (así queda constancia).
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS dominios_bloqueados (
+    id              SERIAL        PRIMARY KEY,
+    dominio         VARCHAR(253)  NOT NULL UNIQUE
+        -- Solo el dominio, en minúsculas: sin https://, sin www., sin rutas.
+        CONSTRAINT chk_dominios_formato
+        CHECK (dominio ~ '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$' AND dominio NOT LIKE 'www.%'),
+    motivo          TEXT,
+    activo          BOOLEAN       NOT NULL DEFAULT TRUE,
+    creado_en       TIMESTAMP     NOT NULL DEFAULT NOW(),
+    actualizado_en  TIMESTAMP     NOT NULL DEFAULT NOW()
+);
+
+-- Dominios de partida (CLAUDE.md, regla 6). ON CONFLICT: no toca filas ya editadas.
+INSERT INTO dominios_bloqueados (dominio, motivo) VALUES
+    ('jobleads.com', 'Agregador bloqueado (CLAUDE.md, regla 6)'),
+    ('trabajo.org',  'Agregador bloqueado, incluye es.trabajo.org (CLAUDE.md, regla 6)')
+ON CONFLICT (dominio) DO NOTHING;
+
+-- -----------------------------------------------------------------------------
+-- categorias_config: qué categorías se procesan y qué CV usa cada una.
+-- Se activa/desactiva desde la aplicación (columna activa), sin tocar Java.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS categorias_config (
+    codigo          VARCHAR(20)   PRIMARY KEY
+        CONSTRAINT chk_categorias_codigo CHECK (codigo IN ('DEV', 'IT', 'MOD_OPS', 'CALL_CENTER')),
+    nombre_visible  VARCHAR(100)  NOT NULL,
+    activa          BOOLEAN       NOT NULL DEFAULT TRUE,
+    cv_es_default   VARCHAR(50)   NOT NULL,
+    cv_en_default   VARCHAR(50)   NOT NULL,
+    actualizado_en  TIMESTAMP     NOT NULL DEFAULT NOW(),
+    -- Cada categoría usa SUS CVs (mismos nombres que en ofertas.chk_ofertas_cv_coherente).
+    CONSTRAINT chk_categorias_cv CHECK (
+        (codigo, cv_es_default, cv_en_default) IN (
+            ('DEV',         'CV_Dev_ES.pdf',        'CV_Dev_EN.pdf'),
+            ('IT',          'CV_IT_ES.pdf',         'CV_IT_EN.pdf'),
+            ('MOD_OPS',     'CV_ModOps_ES.pdf',     'CV_ModOps_EN.pdf'),
+            ('CALL_CENTER', 'CV_CallCenter_ES.pdf', 'CV_CallCenter_EN.pdf')
+        )
+    )
+);
+
+-- CALL_CENTER empieza desactivada: su CV aún no existe. ON CONFLICT: no toca filas ya editadas.
+INSERT INTO categorias_config (codigo, nombre_visible, activa, cv_es_default, cv_en_default) VALUES
+    ('DEV',         'Desarrollo (Backend/Java)',               TRUE,  'CV_Dev_ES.pdf',        'CV_Dev_EN.pdf'),
+    ('IT',          'IT / Sistemas / QA',                      TRUE,  'CV_IT_ES.pdf',         'CV_IT_EN.pdf'),
+    ('MOD_OPS',     'Moderación / OSINT',                      TRUE,  'CV_ModOps_ES.pdf',     'CV_ModOps_EN.pdf'),
+    ('CALL_CENTER', 'Atención al cliente / soporte telefónico', FALSE, 'CV_CallCenter_ES.pdf', 'CV_CallCenter_EN.pdf')
+ON CONFLICT (codigo) DO NOTHING;
+
+-- -----------------------------------------------------------------------------
 -- ofertas
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS ofertas (
@@ -46,14 +100,15 @@ CREATE TABLE IF NOT EXISTS ofertas (
         REFERENCES cuentas_portales (id) ON DELETE RESTRICT,
     empresa                VARCHAR(255)  NOT NULL,
     titulo_puesto          VARCHAR(255)  NOT NULL,
-    perfil_asignado        VARCHAR(10)   NOT NULL
-        CONSTRAINT chk_ofertas_perfil CHECK (perfil_asignado IN ('DEV', 'IT', 'MOD_OPS')),
+    perfil_asignado        VARCHAR(20)   NOT NULL
+        CONSTRAINT chk_ofertas_perfil CHECK (perfil_asignado IN ('DEV', 'IT', 'MOD_OPS', 'CALL_CENTER')),
     idioma                 VARCHAR(5)    NOT NULL
         CONSTRAINT chk_ofertas_idioma CHECK (idioma IN ('ES', 'EN')),
     cv_archivo             VARCHAR(50)   NOT NULL,
     modalidad              VARCHAR(25)   NOT NULL
         CONSTRAINT chk_ofertas_modalidad
-        CHECK (modalidad IN ('BARCELONA_PRESENCIAL', 'BARCELONA_HIBRIDO', 'REMOTO_ESPANA', 'OTRA')),
+        CHECK (modalidad IN ('BARCELONA_PRESENCIAL', 'BARCELONA_HIBRIDO', 'REMOTO_ESPANA',
+                             'REMOTO_INTERNACIONAL', 'OTRA')),
     ubicacion              VARCHAR(255),
     nivel                  VARCHAR(20)   NOT NULL DEFAULT 'NO_ESPECIFICADO'
         CONSTRAINT chk_ofertas_nivel
@@ -73,6 +128,9 @@ CREATE TABLE IF NOT EXISTS ofertas (
         CONSTRAINT chk_ofertas_salario_max CHECK (salario_max >= 0),
     moneda                 VARCHAR(10)   DEFAULT 'EUR',
     salario_explicito      BOOLEAN       NOT NULL DEFAULT FALSE,
+    -- Cómo venía el salario: ANUAL, o MENSUAL (guardado anualizado x 12). NULL si no hay salario.
+    salario_periodo_origen VARCHAR(10)
+        CONSTRAINT chk_ofertas_salario_periodo CHECK (salario_periodo_origen IN ('ANUAL', 'MENSUAL')),
     tecnologias            TEXT[],
     score_compatibilidad   INT           NOT NULL
         CONSTRAINT chk_ofertas_score CHECK (score_compatibilidad BETWEEN 0 AND 100),
@@ -90,31 +148,39 @@ CREATE TABLE IF NOT EXISTS ofertas (
     fecha_deteccion        TIMESTAMP     NOT NULL DEFAULT NOW(),
     fecha_aplicacion       TIMESTAMP,
     notas_usuario          TEXT,
+    -- Ventas en frío / puerta a puerta / televenta: NO se excluyen, se marcan para filtrarlas.
+    es_venta_en_frio       BOOLEAN       NOT NULL DEFAULT FALSE,
 
     -- Deduplicación por hash normalizado de empresa + título + portal
-    -- (minúsculas, sin espacios sobrantes). Lo calcula PostgreSQL, no la app.
+    -- (espacios colapsados, recortado y en minúsculas). Lo calcula PostgreSQL;
+    -- ClaveDeduplicacion.hash() en Java hace exactamente lo mismo.
     hash_dedup             CHAR(32)      GENERATED ALWAYS AS (
         md5(
-            lower(regexp_replace(btrim(empresa),       '\s+', ' ', 'g')) || '|' ||
-            lower(regexp_replace(btrim(titulo_puesto), '\s+', ' ', 'g')) || '|' ||
-            lower(regexp_replace(btrim(portal_origen), '\s+', ' ', 'g'))
+            lower(btrim(regexp_replace(empresa,       '\s+', ' ', 'g'))) || '|' ||
+            lower(btrim(regexp_replace(titulo_puesto, '\s+', ' ', 'g'))) || '|' ||
+            lower(btrim(regexp_replace(portal_origen, '\s+', ' ', 'g')))
         )
     ) STORED,
 
-    -- Regla 2: solo uno de los 6 PDFs estáticos, y el que corresponde a perfil + idioma.
+    -- Regla 2: solo uno de los PDFs estáticos, y el que corresponde a perfil + idioma.
     CONSTRAINT chk_ofertas_cv_coherente CHECK (
         (perfil_asignado, idioma, cv_archivo) IN (
-            ('DEV',     'ES', 'CV_Dev_ES.pdf'),
-            ('DEV',     'EN', 'CV_Dev_EN.pdf'),
-            ('IT',      'ES', 'CV_IT_ES.pdf'),
-            ('IT',      'EN', 'CV_IT_EN.pdf'),
-            ('MOD_OPS', 'ES', 'CV_ModOps_ES.pdf'),
-            ('MOD_OPS', 'EN', 'CV_ModOps_EN.pdf')
+            ('DEV',         'ES', 'CV_Dev_ES.pdf'),
+            ('DEV',         'EN', 'CV_Dev_EN.pdf'),
+            ('IT',          'ES', 'CV_IT_ES.pdf'),
+            ('IT',          'EN', 'CV_IT_EN.pdf'),
+            ('MOD_OPS',     'ES', 'CV_ModOps_ES.pdf'),
+            ('MOD_OPS',     'EN', 'CV_ModOps_EN.pdf'),
+            ('CALL_CENTER', 'ES', 'CV_CallCenter_ES.pdf'),
+            ('CALL_CENTER', 'EN', 'CV_CallCenter_EN.pdf')
         )
     ),
     -- Regla 7: sin salario explícito en la oferta no se guardan cifras.
     CONSTRAINT chk_ofertas_salario_sin_inventar CHECK (
         salario_explicito OR (salario_min IS NULL AND salario_max IS NULL)
+    ),
+    CONSTRAINT chk_ofertas_salario_periodo_coherente CHECK (
+        salario_explicito = (salario_periodo_origen IS NOT NULL)
     ),
     CONSTRAINT chk_ofertas_salario_rango CHECK (
         salario_min IS NULL OR salario_max IS NULL OR salario_min <= salario_max
@@ -129,6 +195,7 @@ CREATE TABLE IF NOT EXISTS ofertas (
 CREATE INDEX IF NOT EXISTS idx_ofertas_estado_score
     ON ofertas (estado, score_compatibilidad DESC);
 CREATE INDEX IF NOT EXISTS idx_ofertas_perfil ON ofertas (perfil_asignado);
+CREATE INDEX IF NOT EXISTS idx_ofertas_venta_en_frio ON ofertas (es_venta_en_frio);
 CREATE INDEX IF NOT EXISTS idx_ofertas_fecha_deteccion ON ofertas (fecha_deteccion DESC);
 
 -- -----------------------------------------------------------------------------

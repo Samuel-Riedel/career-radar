@@ -1,0 +1,121 @@
+package com.careerradar.analisis;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import com.careerradar.dominio.Perfil;
+
+/**
+ * Asigna DEV, IT, MOD_OPS o CALL_CENTER según palabras clave. Una coincidencia en el
+ * título vale 3 puntos y en la descripción 1. Si no hay ninguna señal, no hay perfil
+ * y la oferta se descarta.
+ * <p>
+ * Regla CALL_CENTER: si el anuncio pide atención telefónica (aunque sea mixta con IT u
+ * otra cosa), la categoría es CALL_CENTER. Las menciones negadas no cuentan.
+ */
+public class ClasificadorPerfil {
+
+    static final int PESO_TITULO = 3;
+    static final int PESO_DESCRIPCION = 1;
+
+    static final Map<Perfil, List<String>> FRASES_TITULO = Map.of(
+            Perfil.DEV, List.of(
+                    "desarrollador", "desarrolladora", "developer", "programador", "programadora", "programmer",
+                    "software engineer", "ingeniero de software", "ingeniera de software", "backend", "back end",
+                    "full stack", "fullstack", "java", "spring"),
+            Perfil.IT, List.of(
+                    "tecnico de sistemas", "tecnica de sistemas", "tecnico informatico", "tecnica informatica",
+                    "tecnico it", "tecnica it", "it support", "soporte it", "soporte tecnico", "soporte informatico",
+                    "helpdesk", "help desk", "service desk", "sysadmin", "administrador de sistemas",
+                    "administradora de sistemas", "system administrator", "systems administrator", "qa", "tester",
+                    "quality assurance", "test engineer", "tecnico de redes", "microinformatica", "devops"),
+            Perfil.MOD_OPS, List.of(
+                    "moderador", "moderadora", "moderator", "moderacion", "content moderation", "trust and safety",
+                    "trust safety", "osint", "analista de contenido", "content analyst", "content reviewer",
+                    "revisor de contenido", "revisora de contenido", "fraud analyst", "analista de fraude",
+                    "community operations", "safety analyst", "integrity analyst"),
+            Perfil.CALL_CENTER, List.of(
+                    "teleoperador", "teleoperadora", "call center", "callcenter", "contact center",
+                    "atencion telefonica", "soporte telefonico", "atencion al cliente", "customer service",
+                    "phone support", "customer support agent", "agente de atencion al cliente"));
+
+    /** Atención telefónica / soporte por voz: si aparece (no negada), la categoría es CALL_CENTER. */
+    static final List<String> FRASES_VOZ = List.of(
+            "atencion telefonica", "atencion al cliente telefonica", "atencion al cliente por telefono",
+            "soporte telefonico", "asistencia telefonica", "servicio telefonico",
+            "call center", "callcenter", "contact center", "teleoperador", "teleoperadora", "teleoperadores",
+            "llamadas entrantes", "llamadas salientes", "gestion de llamadas", "atender llamadas", "recepcion de llamadas",
+            "phone support", "telephone support", "support by phone", "voice support", "voice process",
+            "inbound calls", "outbound calls", "answering calls", "handling calls", "handle calls", "take calls");
+
+    static final Map<Perfil, List<String>> FRASES_DESCRIPCION = Map.of(
+            Perfil.DEV, List.of(
+                    "java", "spring", "spring boot", "api rest", "apis rest", "rest api", "microservicios",
+                    "microservices", "maven", "hibernate", "jpa", "desarrollo de software", "software development",
+                    "programacion", "backend", "back end"),
+            Perfil.IT, List.of(
+                    "sistemas", "redes", "active directory", "windows server", "incidencias", "ticketing",
+                    "soporte a usuarios", "user support", "casos de prueba", "test cases", "pruebas manuales",
+                    "manual testing", "administracion de sistemas", "infraestructura", "infrastructure"),
+            Perfil.MOD_OPS, List.of(
+                    "moderacion", "moderation", "politicas de contenido", "content policies", "content policy",
+                    "community guidelines", "normas de la comunidad", "osint", "open source intelligence",
+                    "investigacion", "investigations", "abuse", "fraude", "fraud", "trust and safety",
+                    "contenido danino", "harmful content"),
+            Perfil.CALL_CENTER, FRASES_VOZ);
+
+    /** Puntos por perfil y frases que coincidieron, para explicar la decisión. */
+    public record Resultado(Optional<Perfil> perfil, Map<Perfil, Integer> puntos, Map<Perfil, List<String>> coincidencias) {
+
+        /** ¿El perfil elegido aparece en el título (señal fuerte)? */
+        public boolean enTitulo() {
+            return perfil.map(p -> coincidencias.get(p).stream().anyMatch(c -> c.startsWith("titulo:"))).orElse(false);
+        }
+    }
+
+    public Resultado clasificar(OfertaEntrada oferta) {
+        String titulo = Texto.palabras(oferta.titulo());
+        String descripcion = Texto.palabras(oferta.descripcion());
+
+        Map<Perfil, Integer> puntos = new EnumMap<>(Perfil.class);
+        Map<Perfil, List<String>> coincidencias = new EnumMap<>(Perfil.class);
+        for (Perfil p : Perfil.values()) {
+            int total = 0;
+            List<String> encontradas = new ArrayList<>();
+            // En CALL_CENTER importa la negación ("sin atención telefónica").
+            boolean conNegacion = p == Perfil.CALL_CENTER;
+            for (String f : FRASES_TITULO.get(p)) {
+                if (conNegacion ? Texto.contieneAfirmativo(titulo, f) : Texto.contiene(titulo, f)) {
+                    total += PESO_TITULO;
+                    encontradas.add("titulo:" + f);
+                }
+            }
+            for (String f : FRASES_DESCRIPCION.get(p)) {
+                if (conNegacion ? Texto.contieneAfirmativo(descripcion, f) : Texto.contiene(descripcion, f)) {
+                    total += PESO_DESCRIPCION;
+                    encontradas.add("descripcion:" + f);
+                }
+            }
+            puntos.put(p, total);
+            coincidencias.put(p, List.copyOf(encontradas));
+        }
+
+        // Atención telefónica (aunque sea mixta) => CALL_CENTER.
+        String todo = Texto.palabras(oferta.textoCompleto());
+        if (FRASES_VOZ.stream().anyMatch(f -> Texto.contieneAfirmativo(todo, f))) {
+            return new Resultado(Optional.of(Perfil.CALL_CENTER), Map.copyOf(puntos), Map.copyOf(coincidencias));
+        }
+
+        // Máximo; en empate gana el orden DEV > IT > MOD_OPS > CALL_CENTER (orden del enum).
+        Perfil mejor = null;
+        for (Perfil p : Perfil.values()) {
+            if (puntos.get(p) > 0 && (mejor == null || puntos.get(p) > puntos.get(mejor))) {
+                mejor = p;
+            }
+        }
+        return new Resultado(Optional.ofNullable(mejor), Map.copyOf(puntos), Map.copyOf(coincidencias));
+    }
+}
