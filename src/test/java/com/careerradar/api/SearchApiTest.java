@@ -34,6 +34,7 @@ class SearchApiTest extends PruebaApi {
         r.add("career-radar.search.getonbrd.base-url", () -> url);
         r.add("career-radar.search.infojobs.base-url", () -> url);
         r.add("career-radar.search.ashby.base-url", () -> url);
+        r.add("career-radar.search.feinaactiva.url", () -> url + "/api/offers/offers-xml");
         r.add("career-radar.search.infojobs.client-id", () -> "ij-id");
         r.add("career-radar.search.infojobs.client-secret", () -> "ij-secret");
     }
@@ -56,7 +57,7 @@ class SearchApiTest extends PruebaApi {
 
     @Test
     void seededSourcesExistButTestsNeverCallThem() throws Exception {
-        getUrl("/api/search/sources").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(25)));
+        getUrl("/api/search/sources").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(34)));
     }
 
     @Test
@@ -161,6 +162,33 @@ class SearchApiTest extends PruebaApi {
         // The company chose not to show this salary: it is not used.
         assertThat(jdbc.queryForObject("SELECT salario_explicito FROM ofertas WHERE url_oferta LIKE '%/4'", Boolean.class))
                 .isFalse();
+    }
+
+    @Test
+    void feinaActivaMatchesTitleWordsInTheMunicipalityAndAnnualisesTheMonthlySalary() {
+        onlySources("FEINA_ACTIVA", "informat", "Barcelona", "FEINA_ACTIVA", "sistemes", "Barcelona");
+
+        SearchRunner.Summary s = runner.runAll();
+
+        assertThat(s.failedSources()).isZero();
+        // One download for both searches.
+        assertThat(FakeJobApis.INSTANCE.requests.stream().filter(r -> r.contains("/api/offers/offers-xml")).count()).isEqualTo(1);
+        // FA1 (title, Barcelona) is created; S1 has no company so nothing is invented; FA2 is in Sabadell;
+        // FA3 only mentions "informàtica" in the description.
+        assertThat(jdbc.queryForList("SELECT url_oferta FROM ofertas", String.class))
+                .containsExactly("https://feinaactiva.gencat.cat/search/offers/detail/FA1");
+        Map<String, Object> o = jdbc.queryForMap("SELECT * FROM ofertas");
+        assertThat(o.get("portal_origen")).isEqualTo("Feina Activa");
+        assertThat(o.get("empresa")).isEqualTo("Empresa Sector Informàtica");
+        assertThat(o.get("ubicacion")).isEqualTo("Barcelona");
+        assertThat(o.get("modalidad")).isEqualTo("BARCELONA_PRESENCIAL");
+        assertThat(o.get("tipo_contrato")).isEqualTo("INDEFINIDO");
+        assertThat(o.get("tipo_jornada")).isEqualTo("COMPLETA");
+        assertThat(o.get("nivel")).isEqualTo("JUNIOR");
+        assertThat(o.get("salario_periodo_origen")).isEqualTo("MENSUAL");
+        assertThat(((java.math.BigDecimal) o.get("salario_min")).intValue()).isEqualTo(21600);
+        assertThat(((java.math.BigDecimal) o.get("salario_max")).intValue()).isEqualTo(24000);
+        assertThat(o.get("fecha_publicacion")).hasToString("2026-12-10");
     }
 
     @Test
