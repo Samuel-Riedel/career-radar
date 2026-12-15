@@ -20,7 +20,7 @@ Stack: Java 21, Spring Boot 4, plain JDBC + PostgreSQL, and a framework-free HTM
   idempotent (URL and a normalised company + title + portal hash).
 - **Automatic search** – three times a day (8:00, 14:00, 20:00 Madrid time) and on demand. Only public or
   official APIs: InfoJobs, Adzuna and Jooble (free developer keys), the Get on Board public API (remote or
-  Spain-based offers only) and the public job boards of companies on Greenhouse and Lever. It never logs in, never uses candidate accounts, never applies, sends an honest
+  Spain-based offers only) and the public job boards of companies on Greenhouse, Lever and Ashby. It never logs in, never uses candidate accounts, never applies, sends an honest
   User-Agent, waits between requests and stops a source as soon as it answers 429/403. Sites whose
   `robots.txt` forbids automated access (e.g. Tecnoempleo's RSS) and LinkedIn/Indeed are not used.
 - **Dashboard** (`http://127.0.0.1:8095/`):

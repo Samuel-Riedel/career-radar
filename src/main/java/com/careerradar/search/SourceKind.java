@@ -24,7 +24,9 @@ public enum SourceKind {
      * InfoJobs official API (https://developer.infojobs.net): free app credentials (client id and
      * secret), never the candidate account's password. Keyword search plus a province.
      */
-    INFOJOBS("InfoJobs", CanalEnvio.PORTAL_INTERNO, false);
+    INFOJOBS("InfoJobs", CanalEnvio.PORTAL_INTERNO, false),
+    /** Public Ashby job board of one company (Ashby's documented job posting API, no key). */
+    ASHBY("Ashby", CanalEnvio.ATS_EXTERNO, true);
 
     private final String portalName;
     private final CanalEnvio channel;

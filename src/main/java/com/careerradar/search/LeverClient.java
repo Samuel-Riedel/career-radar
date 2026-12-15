@@ -57,7 +57,7 @@ class LeverClient implements SourceClient {
         return jobs;
     }
 
-    private static String capitalize(String slug) {
+    static String capitalize(String slug) {
         String s = slug.strip();
         return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
