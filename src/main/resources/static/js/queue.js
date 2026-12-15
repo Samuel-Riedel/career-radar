@@ -3,7 +3,29 @@ import { api } from './api.js';
 import { el, clear, externalLink, toast, copyText, format } from './dom.js';
 import { label, STATES, PROFILES } from './labels.js';
 
-const filters = { estado: 'DETECTADA,LISTA_PARA_REVISAR', nivel: '', ventasEnFrio: 'INCLUIR', scoreMinimo: '0', limite: '50', perfil: '' };
+const DEFAULT_FILTERS = {
+  orden: 'SCORE_DESC', estado: 'DETECTADA,LISTA_PARA_REVISAR', perfil: '', nivel: '', modalidad: '',
+  ventasEnFrio: 'INCLUIR', scoreMinimo: '0', texto: '', limite: '200',
+};
+const SORTS = [
+  ['SCORE_DESC', 'Mayor puntuación primero', 'de mayor a menor puntuación'],
+  ['SCORE_ASC', 'Menor puntuación primero', 'de menor a mayor puntuación'],
+  ['ADDED_NEWEST', 'Añadidas más recientes', 'las añadidas más recientemente primero'],
+  ['ADDED_OLDEST', 'Añadidas más antiguas', 'las añadidas hace más tiempo primero'],
+  ['PUBLISHED_NEWEST', 'Publicadas más recientes', 'las publicadas más recientemente primero (sin fecha, al final)'],
+];
+// Filters are remembered in this browser, so a reload or a tab change keeps them.
+const STORAGE_KEY = 'career-radar.queue-filters';
+const filters = { ...DEFAULT_FILTERS, ...savedFilters() };
+
+function savedFilters() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+    return Object.fromEntries(Object.entries(saved).filter(([k, v]) => k in DEFAULT_FILTERS && typeof v === 'string'));
+  } catch {
+    return {};
+  }
+}
 let cvStatus = new Map();
 
 export async function renderQueue(root) {
@@ -13,10 +35,20 @@ export async function renderQueue(root) {
 }
 
 function filterBar(root) {
+  const reload = () => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(filters)); } catch { /* private mode: not remembered */ }
+    loadList(root.querySelector('#queue-list'));
+  };
   const select = (name, options, text) => el('label', {}, text,
-    el('select', { on: { change: e => { filters[name] = e.target.value; loadList(root.querySelector('#queue-list')); } } },
+    el('select', { on: { change: e => { filters[name] = e.target.value; reload(); } } },
       options.map(([value, optionText]) => el('option', { value, text: optionText, selected: filters[name] === value }))));
+  let typing;
+  const search = el('input', { type: 'search', value: filters.texto, attrs: { placeholder: 'Título, empresa o portal', maxlength: 200, style: 'width:14rem' },
+    on: { input: e => { clearTimeout(typing); typing = setTimeout(() => { filters.texto = e.target.value.trim(); reload(); }, 350); } } });
+
   return el('div', { className: 'filters' },
+    el('label', {}, 'Buscar', search),
+    select('orden', SORTS.map(([value, text]) => [value, text]), 'Ordenar por'),
     select('estado', [
       ['DETECTADA,LISTA_PARA_REVISAR', 'Pendientes de revisar'],
       ['LISTA_PARA_REVISAR', 'Solo listas (≥ 90)'],
@@ -31,11 +63,26 @@ function filterBar(root) {
       ['JUNIOR,ENTRY_LEVEL,NO_ESPECIFICADO', 'Ocultar mid y senior'],
       ['JUNIOR,ENTRY_LEVEL', 'Solo junior'],
     ], 'Nivel'),
+    select('modalidad', [
+      ['', 'Todas'],
+      ['BARCELONA_PRESENCIAL,BARCELONA_HIBRIDO,REMOTO_ESPANA', 'Barcelona o remoto España'],
+      ['BARCELONA_PRESENCIAL,BARCELONA_HIBRIDO', 'Solo Barcelona'],
+      ['REMOTO_ESPANA,REMOTO_INTERNACIONAL', 'Solo remoto'],
+      ['REMOTO_ESPANA', 'Remoto España'],
+      ['REMOTO_INTERNACIONAL', 'Remoto internacional'],
+      ['OTRA', 'Otra ubicación'],
+    ], 'Modalidad'),
     select('ventasEnFrio', [['INCLUIR', 'Mostrar'], ['EXCLUIR', 'Ocultar'], ['SOLO', 'Solo ventas en frío']], 'Ventas en frío'),
     el('label', {}, 'Puntuación mínima',
       el('input', { type: 'number', min: 0, max: 100, value: filters.scoreMinimo, attrs: { style: 'width:6rem' },
-        on: { change: e => { filters.scoreMinimo = String(Math.min(100, Math.max(0, Number(e.target.value) || 0))); loadList(root.querySelector('#queue-list')); } } })),
-    el('button', { className: 'btn', text: 'Actualizar', on: { click: () => loadList(root.querySelector('#queue-list')) } }));
+        on: { change: e => { filters.scoreMinimo = String(Math.min(100, Math.max(0, Number(e.target.value) || 0))); reload(); } } })),
+    select('limite', [['50', '50'], ['100', '100'], ['200', '200']], 'Mostrar'),
+    el('button', { className: 'btn', text: 'Actualizar', on: { click: reload } }),
+    el('button', { className: 'btn', text: 'Quitar filtros', on: { click: () => {
+      Object.assign(filters, DEFAULT_FILTERS);
+      try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+      renderQueue(root);
+    } } }));
 }
 
 async function loadList(list) {
@@ -48,7 +95,9 @@ async function loadList(list) {
       list.append(el('div', { className: 'panel empty', text: 'No hay ofertas con estos filtros.' }));
       return;
     }
-    list.append(el('p', { className: 'muted small', text: `${offers.length} oferta(s), de mayor a menor puntuación.` }));
+    const order = (SORTS.find(([value]) => value === filters.orden) ?? SORTS[0])[2];
+    const more = offers.length >= Number(filters.limite) ? ` Se muestran las primeras ${filters.limite}: sube "Mostrar" para ver más.` : '';
+    list.append(el('p', { className: 'muted small', text: `${offers.length} oferta(s), ${order}.${more}` }));
     offers.forEach(o => list.append(offerCard(o, () => loadList(list))));
   } catch (e) {
     clear(list).append(el('div', { className: 'panel empty', text: `No se pudo cargar la cola: ${e.message}` }));
@@ -80,8 +129,13 @@ function offerCard(o, reload) {
     el('span', { text: o.scoreCompatibilidad }));
   score.style.setProperty('--pct', o.scoreCompatibilidad);
 
-  return el('article', { className: 'panel offer' },
+  // The offer's database id: stays the same across reloads and filters, so "la #57" always means the same offer.
+  const side = el('div', { className: 'offer-side' },
     score,
+    el('span', { className: 'offer-id', text: `#${o.id}`, attrs: { title: `Oferta número ${o.id}` } }));
+
+  return el('article', { className: 'panel offer', attrs: { id: `oferta-${o.id}` } },
+    side,
     el('div', {},
       el('div', { className: 'row' },
         el('span', { className: 'offer-title', text: o.tituloPuesto }),

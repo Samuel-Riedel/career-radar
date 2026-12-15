@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.careerradar.analisis.OfertaEntrada;
 import com.careerradar.dominio.EstadoOferta;
+import com.careerradar.dominio.Modalidad;
 import com.careerradar.dominio.Nivel;
 import com.careerradar.dominio.Perfil;
 import com.careerradar.persistencia.FiltroCola;
@@ -28,6 +29,7 @@ import com.careerradar.servicio.ResultadoRegistro;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 
 /** Ofertas: registro, cola de revisión, detalle y cambio de estado. No hay DELETE. */
 @RestController
@@ -60,8 +62,11 @@ public class OfertaControlador {
             @RequestParam(defaultValue = "0") @Min(0) @Max(100) int scoreMinimo,
             @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limite,
             // Level filter, e.g. nivel=JUNIOR,ENTRY_LEVEL,NO_ESPECIFICADO hides MID and SENIOR. Absent = every level.
-            @RequestParam(name = "nivel", required = false) List<Nivel> levels) {
-        return servicio.cola(new FiltroCola(estados, perfil, ventasEnFrio, scoreMinimo, limite, levels));
+            @RequestParam(name = "nivel", required = false) List<Nivel> levels,
+            @RequestParam(name = "modalidad", required = false) List<Modalidad> modalities,
+            @RequestParam(name = "texto", required = false) @Size(max = 200) String text,
+            @RequestParam(name = "orden", defaultValue = "SCORE_DESC") FiltroCola.Sort sort) {
+        return servicio.cola(new FiltroCola(estados, perfil, ventasEnFrio, scoreMinimo, limite, levels, modalities, text, sort));
     }
 
     @GetMapping("/{id}")
