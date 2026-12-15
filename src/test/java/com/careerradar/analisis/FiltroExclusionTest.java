@@ -15,7 +15,7 @@ import com.careerradar.analisis.FiltroExclusion.Categoria;
 
 class FiltroExclusionTest {
 
-    private final FiltroExclusion filtro = new FiltroExclusion(ListaNegraDominios.fija(ListaNegraDominiosInicial.INICIALES));
+    private final FiltroExclusion filtro = new FiltroExclusion(Ofertas.LISTA_INICIAL);
 
     @Nested
     class DominiosBloqueados {

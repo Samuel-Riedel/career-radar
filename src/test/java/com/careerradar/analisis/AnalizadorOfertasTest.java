@@ -20,7 +20,7 @@ class AnalizadorOfertasTest {
 
     /** Configuración inicial: lista negra de schema.sql y CALL_CENTER desactivada. */
     private final AnalizadorOfertas analizador =
-            new AnalizadorOfertas(new ListaNegraDominiosInicial(), new CategoriasActivasIniciales());
+            new AnalizadorOfertas(Ofertas.LISTA_INICIAL, Ofertas.CATEGORIAS_INICIALES);
 
     /** Oferta "ideal": todo explícito y alineado con el perfil DEV. Puntúa 100. */
     private static final OfertaEntrada IDEAL = oferta(
@@ -159,7 +159,7 @@ class AnalizadorOfertasTest {
 
     @Test
     void callCenterActivadoUsaSuCv() {
-        var conCallCenter = new AnalizadorOfertas(new ListaNegraDominiosInicial(), CategoriasActivas.todas());
+        var conCallCenter = new AnalizadorOfertas(Ofertas.LISTA_INICIAL, CategoriasActivas.todas());
         OfertaAnalizada a = aceptada(conCallCenter, oferta("Teleoperador/a", "Atención telefónica a clientes en Barcelona"));
         assertThat(a.cv()).isEqualTo(CvEstatico.CALL_CENTER_ES);
     }
