@@ -114,7 +114,7 @@ function salaryText(o) {
 function offerCard(o, reload) {
   const cvReady = cvStatus.get(o.cvArchivo) === true;
   const facts = [
-    ['Categoría / idioma', `${label(o.perfilAsignado)} · ${label(o.idioma)}`],
+    ['Categoría / idioma', `${label(o.perfilAsignado)} · ${label(o.idioma)}${o.idioma === 'CA' ? ' (CV en español)' : ''}`],
     ['Modalidad', `${label(o.modalidad)}${o.ubicacion ? ` · ${o.ubicacion}` : ''}`],
     ['Nivel', label(o.nivel)],
     ['Horas semanales', o.horasSemanales == null ? 'No especificadas' : `${format.number(o.horasSemanales)} h`],
@@ -139,6 +139,7 @@ function offerCard(o, reload) {
     el('div', {},
       el('div', { className: 'row' },
         el('span', { className: 'offer-title', text: o.tituloPuesto }),
+        languageFlag(o.idioma),
         levelBadge(o.nivel),
         o.estado === 'LISTA_PARA_REVISAR' ? el('span', { className: 'badge badge-ready', text: '✓ Lista para revisar' }) : el('span', { className: 'badge', text: label(o.estado) }),
         o.esVentaEnFrio ? el('span', { className: 'badge badge-cold', text: '☎ Ventas en frío' }) : null),
@@ -149,6 +150,19 @@ function offerCard(o, reload) {
       draftBlock(o),
       detailBlock(o),
       stateBlock(o, reload)));
+}
+
+/** Language of the offer as a small flag plus its code: Catalonia, Spain or England. */
+const LANGUAGE_FLAGS = {
+  CA: ['flag-ca', 'CA', 'En catalán (se usa el CV en español)'],
+  ES: ['flag-es', 'ES', 'En español'],
+  EN: ['flag-en', 'EN', 'En inglés'],
+};
+
+function languageFlag(language) {
+  const [cls, code, title] = LANGUAGE_FLAGS[language] ?? LANGUAGE_FLAGS.ES;
+  return el('span', { className: 'badge badge-lang', attrs: { title, 'aria-label': title } },
+    el('span', { className: `flag ${cls}`, attrs: { 'aria-hidden': 'true' } }), code);
 }
 
 /** Level at a glance: green junior, grey not stated, orange mid, red senior. */
@@ -171,7 +185,7 @@ function cvBlock(o, cvReady) {
     cvReady
       ? [el('a', { className: 'btn', text: 'Ver CV', attrs: { href: api.cvUrl(o.cvArchivo), target: '_blank', rel: 'noopener' } }),
         el('a', { className: 'btn', text: 'Descargar CV', attrs: { href: api.cvUrl(o.cvArchivo, true) } })]
-      : el('span', { className: 'badge status-missing', text: `Falta el PDF en ${label(o.idioma).toLowerCase()}` }),
+      : el('span', { className: 'badge status-missing', text: `Falta el PDF en ${/_EN\.pdf$/.test(o.cvArchivo) ? 'inglés' : 'español'}` }),
     externalLink(o.urlOferta, 'Abrir oferta'),
     externalLink(o.urlAplicacion, 'Ir a aplicar'));
 }

@@ -25,22 +25,28 @@ public class ClasificadorPerfil {
             Perfil.DEV, List.of(
                     "desarrollador", "desarrolladora", "developer", "programador", "programadora", "programmer",
                     "software engineer", "ingeniero de software", "ingeniera de software", "backend", "back end",
-                    "full stack", "fullstack", "java", "spring"),
+                    "full stack", "fullstack", "java", "spring", "desenvolupador", "desenvolupadora",
+                    "programadors", "enginyer de software", "enginyera de software"),
             Perfil.IT, List.of(
                     "tecnico de sistemas", "tecnica de sistemas", "tecnico informatico", "tecnica informatica",
                     "tecnico it", "tecnica it", "it support", "soporte it", "soporte tecnico", "soporte informatico",
                     "helpdesk", "help desk", "service desk", "sysadmin", "administrador de sistemas",
                     "administradora de sistemas", "system administrator", "systems administrator", "qa", "tester",
-                    "quality assurance", "test engineer", "tecnico de redes", "microinformatica", "devops"),
+                    "quality assurance", "test engineer", "tecnico de redes", "microinformatica", "devops",
+                    "tecnic de sistemes", "tecnica de sistemes", "tecnic informatic", "tecnica informatica",
+                    "tecnic it", "suport it", "suport tecnic", "suport informatic", "administrador de sistemes",
+                    "administradora de sistemes", "tecnic de xarxes", "informatic"),
             Perfil.MOD_OPS, List.of(
                     "moderador", "moderadora", "moderator", "moderacion", "content moderation", "trust and safety",
+                    "moderacio", "analista de continguts",
                     "trust safety", "osint", "analista de contenido", "content analyst", "content reviewer",
                     "revisor de contenido", "revisora de contenido", "fraud analyst", "analista de fraude",
                     "community operations", "safety analyst", "integrity analyst"),
             Perfil.CALL_CENTER, List.of(
                     "teleoperador", "teleoperadora", "call center", "callcenter", "contact center",
                     "atencion telefonica", "soporte telefonico", "atencion al cliente", "customer service",
-                    "phone support", "customer support agent", "agente de atencion al cliente"));
+                    "phone support", "customer support agent", "agente de atencion al cliente",
+                    "atencio telefonica", "atencio al client", "teleoperadors"));
 
     /** Atención telefónica / soporte por voz: si aparece (no negada), la categoría es CALL_CENTER. */
     static final List<String> FRASES_VOZ = List.of(
@@ -49,17 +55,19 @@ public class ClasificadorPerfil {
             "call center", "callcenter", "contact center", "teleoperador", "teleoperadora", "teleoperadores",
             "llamadas entrantes", "llamadas salientes", "gestion de llamadas", "atender llamadas", "recepcion de llamadas",
             "phone support", "telephone support", "support by phone", "voice support", "voice process",
+            "atencio telefonica", "trucades entrants", "trucades sortints", "gestio de trucades", "atendre trucades",
             "inbound calls", "outbound calls", "answering calls", "handling calls", "handle calls", "take calls");
 
     static final Map<Perfil, List<String>> FRASES_DESCRIPCION = Map.of(
             Perfil.DEV, List.of(
                     "java", "spring", "spring boot", "api rest", "apis rest", "rest api", "microservicios",
                     "microservices", "maven", "hibernate", "jpa", "desarrollo de software", "software development",
-                    "programacion", "backend", "back end"),
+                    "programacion", "backend", "back end", "desenvolupament de software", "programacio"),
             Perfil.IT, List.of(
                     "sistemas", "redes", "active directory", "windows server", "incidencias", "ticketing",
                     "soporte a usuarios", "user support", "casos de prueba", "test cases", "pruebas manuales",
-                    "manual testing", "administracion de sistemas", "infraestructura", "infrastructure"),
+                    "manual testing", "administracion de sistemas", "infraestructura", "infrastructure",
+                    "sistemes", "xarxes", "incidencies", "suport a usuaris", "administracio de sistemes", "proves manuals"),
             Perfil.MOD_OPS, List.of(
                     "moderacion", "moderation", "politicas de contenido", "content policies", "content policy",
                     "community guidelines", "normas de la comunidad", "osint", "open source intelligence",

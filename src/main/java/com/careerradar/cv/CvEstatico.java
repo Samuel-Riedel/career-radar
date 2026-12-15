@@ -28,10 +28,14 @@ public enum CvEstatico {
         this.archivo = archivo;
     }
 
-    /** El único CV que corresponde a un perfil + idioma (hay exactamente uno por combinación). */
+    /**
+     * El único CV que corresponde a un perfil + idioma (hay exactamente uno por combinación).
+     * Las ofertas en catalán usan el CV en español: no hay CVs en catalán.
+     */
     public static CvEstatico para(Perfil perfil, Idioma idioma) {
+        Idioma cvLanguage = idioma == Idioma.CA ? Idioma.ES : idioma;
         for (CvEstatico cv : values()) {
-            if (cv.perfil == perfil && cv.idioma == idioma) {
+            if (cv.perfil == perfil && cv.idioma == cvLanguage) {
                 return cv;
             }
         }

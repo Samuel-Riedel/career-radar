@@ -119,6 +119,13 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .level-unknown { --lvl: var(--muted-bar); }
 .level-mid { --lvl: var(--serious); }
 .level-senior { --lvl: var(--critical); }
+/* Language flags, drawn in CSS (flag emoji do not show on Windows). Always with the code next to them. */
+.badge-lang { gap: .35rem; }
+.flag { display: inline-block; width: 1.15rem; height: .78rem; border-radius: 2px; box-shadow: 0 0 0 1px var(--border); flex: none; }
+.flag-es { background: linear-gradient(to bottom, #AA151B 25%, #F1BF00 25% 75%, #AA151B 75%); }
+.flag-ca { background: repeating-linear-gradient(to bottom, #FCDD09 0 11.111%, #DA121A 11.111% 22.222%); }
+.flag-en { background: linear-gradient(#CE1124, #CE1124) center / 100% 22% no-repeat,
+                       linear-gradient(#CE1124, #CE1124) center / 14% 100% no-repeat, #fff; }
 .draft textarea { width: 100%; min-height: 6rem; resize: vertical; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--border); }
 details > summary { cursor: pointer; color: var(--accent); margin-top: .5rem; }

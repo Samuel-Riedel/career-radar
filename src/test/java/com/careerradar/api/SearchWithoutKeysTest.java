@@ -25,7 +25,7 @@ class SearchWithoutKeysTest extends PruebaApi {
     void sourcesWithoutKeyAreSkipped() {
         jdbc.update("UPDATE job_sources SET active = (kind IN ('ADZUNA', 'JOOBLE', 'INFOJOBS'))");
         SearchRunner.Summary s = runner.runAll();
-        assertThat(s.sources()).isEqualTo(16);
+        assertThat(s.sources()).isEqualTo(20);
         assertThat(s.found()).isZero();
         assertThat(s.failedSources()).isZero();
         assertThat(jdbc.queryForList("SELECT DISTINCT last_status FROM job_sources WHERE active", String.class)).containsExactly("NO_KEY");

@@ -187,7 +187,7 @@ public class CalculadoraCompatibilidad {
         motivos.add(c.modalidad() == Modalidad.OTRA
                 ? "Presencial o híbrido fuera de Barcelona: 0/12"
                 : "Modalidad " + c.modalidad() + ": " + puntos + "/12");
-        // ES y EN son los únicos idiomas detectables y ambos tienen CV.
+        // ES y EN tienen CV; las ofertas en catalán usan el CV en español.
         puntos += 3;
         motivos.add("Idioma cubierto por los CVs: 3/3");
         return new DesgloseScore.Componente("ubicacion", puntos, 15, motivos);

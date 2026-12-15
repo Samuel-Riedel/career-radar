@@ -58,7 +58,7 @@ final class Texto {
         }
     }
 
-    private static final List<String> NEGACIONES = List.of("sin", "no", "ni", "without", "not", "nada de", "cero");
+    private static final List<String> NEGACIONES = List.of("sin", "no", "ni", "without", "not", "nada de", "cero", "sense", "cap");
 
     /** Mira las 3 palabras anteriores a la posición buscando una negación. */
     private static boolean negadaAntes(String palabras, int posicion) {

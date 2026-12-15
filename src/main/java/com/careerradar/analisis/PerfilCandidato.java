@@ -16,7 +16,7 @@ public final class PerfilCandidato {
     private PerfilCandidato() {
     }
 
-    static final List<String> STACK_COMUN = List.of("Java", "SQL", "PostgreSQL", "Linux", "Docker", "Git", "Maven");
+    static final List<String> STACK_COMUN = List.of("Java", "SQL", "PostgreSQL", "Linux", "Docker", "Git", "Maven", "Python");
 
     static final Map<Perfil, List<String>> STACK_EXTRA = Map.of(
             Perfil.DEV, List.of(),

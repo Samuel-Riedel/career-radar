@@ -112,6 +112,23 @@ class SchemaSqlTest {
     }
 
     @Test
+    void reapplyingTheSchemaAllowsCatalanOffersOnAnOlderDatabase() throws Exception {
+        // A database created before CA existed.
+        sql("ALTER TABLE ofertas DROP CONSTRAINT chk_ofertas_idioma");
+        sql("ALTER TABLE ofertas ADD CONSTRAINT chk_ofertas_idioma CHECK (idioma IN ('ES', 'EN'))");
+        String catalan = oferta("https://a/ca", "Acme", "Tècnic/a").replace("'DEV', 'ES', 'CV_Dev_ES.pdf'", "'DEV', 'CA', 'CV_Dev_ES.pdf'");
+        assertThatThrownBy(() -> sql(catalan)).isInstanceOf(SQLException.class);
+
+        sql(schemaSql);
+        sql("SET search_path TO career_radar");
+        sql(catalan);
+        assertThat(contar("ofertas")).isEqualTo(1);
+        // A Catalan offer must still use the Spanish CV of its category.
+        String wrongCv = oferta("https://a/ca2", "Beta", "Tècnic/a 2").replace("'DEV', 'ES', 'CV_Dev_ES.pdf'", "'DEV', 'CA', 'CV_Dev_EN.pdf'");
+        assertThatThrownBy(() -> sql(wrongCv)).isInstanceOf(SQLException.class);
+    }
+
+    @Test
     void insertaOfertaValidaConValoresPorDefecto() throws Exception {
         sql(oferta("https://a/1", "Acme", "Backend Junior"));
         try (Statement st = con.createStatement();

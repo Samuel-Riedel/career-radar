@@ -49,6 +49,14 @@ class SearchUnitTest {
     }
 
     @Test
+    void exclusionReasonsAreShortAndReadable() {
+        assertThat(SearchRunner.reason(java.util.List.of("SIN_PERFIL: no encaja con ninguna categoría"))).isEqualTo("sin categoría");
+        assertThat(SearchRunner.reason(java.util.List.of("CATEGORIA_INACTIVA: CALL_CENTER"))).isEqualTo("categoría desactivada");
+        assertThat(SearchRunner.reason(java.util.List.of("DOMINIO_BLOQUEADO: jobleads.com"))).isEqualTo("dominio bloqueado");
+        assertThat(SearchRunner.reason(java.util.List.of())).isEqualTo("otro motivo");
+    }
+
+    @Test
     void feinaActivaWordsMustStartAWordOfTheTitle() {
         assertThat(FeinaActivaClient.matches("TÈCNIC/A INFORMÀTIC/A", FeinaActivaClient.words("informat"))).isTrue();
         assertThat(FeinaActivaClient.matches("Técnico/a Informático/a", FeinaActivaClient.words("Informát"))).isTrue();

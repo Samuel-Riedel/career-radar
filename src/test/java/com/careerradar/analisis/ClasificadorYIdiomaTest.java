@@ -79,6 +79,30 @@ class ClasificadorYIdiomaTest {
     }
 
     @Test
+    void pythonIsInTheCandidateStack() {
+        assertThat(PerfilCandidato.isInCandidateStack("Python")).isTrue();
+    }
+
+    @Test
+    void detectsCatalan() {
+        assertThat(idioma.detectar(oferta("Tècnic/a informàtic/a",
+                "Busquem una persona amb experiència en suport a usuaris. Les seves funcions seran la gestió "
+                        + "d'incidències i el manteniment dels equips. Oferim contracte indefinit i jornada completa.")))
+                .isEqualTo(Idioma.CA);
+        assertThat(idioma.detectar(oferta("Desenvolupador/a Java", "Requisits: Java i SQL. Nivell de català parlat i escrit.")))
+                .isEqualTo(Idioma.CA);
+    }
+
+    @Test
+    void spanishWithSomeCatalanLikeWordsStaysSpanish() {
+        // "de", "la", "que", "en", "una" are shared: they must not turn a Spanish offer into Catalan.
+        assertThat(idioma.detectar(oferta("Técnico/a de soporte",
+                "Buscamos una persona para el equipo de soporte en Barcelona. Ofrecemos contrato indefinido y "
+                        + "formación. Requisitos: experiencia con Windows y redes. Se valorará nivel de catalán.")))
+                .isEqualTo(Idioma.ES);
+    }
+
+    @Test
     void empateOVacioEsEspanol() {
         assertThat(idioma.detectar(oferta("Java", null))).isEqualTo(Idioma.ES);
     }
@@ -88,7 +112,10 @@ class ClasificadorYIdiomaTest {
             "DEV, ES, CV_Dev_ES.pdf", "DEV, EN, CV_Dev_EN.pdf",
             "IT, ES, CV_IT_ES.pdf", "IT, EN, CV_IT_EN.pdf",
             "MOD_OPS, ES, CV_ModOps_ES.pdf", "MOD_OPS, EN, CV_ModOps_EN.pdf",
-            "CALL_CENTER, ES, CV_CallCenter_ES.pdf", "CALL_CENTER, EN, CV_CallCenter_EN.pdf"})
+            "CALL_CENTER, ES, CV_CallCenter_ES.pdf", "CALL_CENTER, EN, CV_CallCenter_EN.pdf",
+            // Catalan offers use the Spanish CV.
+            "DEV, CA, CV_Dev_ES.pdf", "IT, CA, CV_IT_ES.pdf", "MOD_OPS, CA, CV_ModOps_ES.pdf",
+            "CALL_CENTER, CA, CV_CallCenter_ES.pdf"})
     void cadaPerfilEIdiomaTieneSuCv(Perfil perfil, Idioma idioma, String archivo) {
         assertThat(CvEstatico.para(perfil, idioma).archivo()).isEqualTo(archivo);
     }

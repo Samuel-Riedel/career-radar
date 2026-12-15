@@ -233,4 +233,44 @@ class ExtractorCondicionesTest {
         assertThat(de("Java 21, Spring Boot, PostgreSQL, Docker, GitHub y algo de JavaScript").tecnologias())
                 .containsExactly("Java", "Spring Boot", "PostgreSQL", "Docker", "Git", "JavaScript");
     }
+
+    @Nested
+    class Catalan {
+
+        @Test
+        void readsLevelContractWorkdayHoursAndSalaryInCatalan() {
+            Condiciones c = de("Tècnic/a de suport", "Busquem una persona sense experiència. Contracte indefinit, "
+                    + "jornada completa de 40 hores setmanals. Sou: 22.000 € bruts anuals. Model híbrid a Barcelona.", "Barcelona");
+            assertThat(c.nivel()).isEqualTo(Nivel.ENTRY_LEVEL);
+            assertThat(c.tipoContrato()).isEqualTo(TipoContrato.INDEFINIDO);
+            assertThat(c.tipoJornada()).isEqualTo(TipoJornada.COMPLETA);
+            assertThat(c.horasSemanales()).isEqualByComparingTo("40");
+            assertThat(c.salarioMin()).isEqualByComparingTo("22000");
+            assertThat(c.modalidad()).isEqualTo(Modalidad.BARCELONA_HIBRIDO);
+        }
+
+        @Test
+        void readsYearsOfExperienceMonthlySalaryAndTeleworkInCatalan() {
+            Condiciones c = de("Desenvolupador/a", "Experiència mínima de 3 anys. 1.500 € bruts mensuals. "
+                    + "Contracte temporal, mitja jornada. 100% teletreball des de Catalunya.", null);
+            assertThat(c.tipoContrato()).isEqualTo(TipoContrato.TEMPORAL);
+            assertThat(c.tipoJornada()).isEqualTo(TipoJornada.PARCIAL);
+            assertThat(c.salarioMin()).isEqualByComparingTo("18000");
+            assertThat(c.periodoSalario()).isEqualTo(PeriodoSalario.MENSUAL);
+            assertThat(c.modalidad()).isEqualTo(Modalidad.REMOTO_ESPANA);
+            assertThat(c.anosExperienciaMin()).isEqualTo(3);
+            assertThat(ExtractorCondiciones.anosExperiencia(Texto.normalizar("3 anys d'experiència en suport"))).isEqualTo(3);
+        }
+
+        @Test
+        void negatedTeleworkIsNotRemote() {
+            assertThat(de("Tècnic/a", "Feina presencial a Barcelona, sense teletreball.", "Barcelona").modalidad())
+                    .isEqualTo(Modalidad.BARCELONA_PRESENCIAL);
+        }
+
+        @Test
+        void catalanTitleIntermediIsMid() {
+            assertThat(de("Programador/a Java nivell intermedi", "", null).nivel()).isEqualTo(Nivel.MID);
+        }
+    }
 }

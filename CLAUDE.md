@@ -15,7 +15,7 @@ Construir un sistema modular que automatice el descubrimiento, filtrado, clasifi
 Flujo estricto:
 1. Descubrir / ingestar vacantes.
 2. Aplicar filtros de exclusión e inclusión.
-3. Clasificar categoría (`DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`; solo se procesan las activas), detectar idioma (`ES`, `EN`) y asignar uno de los PDFs estáticos.
+3. Clasificar categoría (`DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`; solo se procesan las activas), detectar idioma (`ES`, `EN`, `CA`) y asignar uno de los PDFs estáticos.
 4. Calcular puntuación de compatibilidad (`0–100 %`) con desglose transparente.
 5. Guardar en base de datos sin sobrescribir históricos (`DETECTADA` o `LISTA_PARA_REVISAR` si ≥ 90 %).
 6. Mostrar en el Dashboard para revisión humana (`APLICADA`, `DESCARTADA`, `PRUEBA_TECNICA`, `ENTREVISTA`, `OFERTA`, `CONTRATADO`, `CADUCADA`).
@@ -49,7 +49,7 @@ Flujo estricto:
 - `empresa` (VARCHAR NOT NULL)
 - `titulo_puesto` (VARCHAR NOT NULL)
 - `perfil_asignado` (VARCHAR NOT NULL) — `DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`
-- `idioma` (VARCHAR(5) NOT NULL) — `ES`, `EN`
+- `idioma` (VARCHAR(5) NOT NULL) — `ES`, `EN`, `CA` (las ofertas en catalán usan el CV en español)
 - `cv_archivo` (VARCHAR NOT NULL) — nombre exacto del PDF que corresponde a perfil + idioma
 - `modalidad` (VARCHAR NOT NULL) — `BARCELONA_PRESENCIAL`, `BARCELONA_HIBRIDO`, `REMOTO_ESPANA`, `REMOTO_INTERNACIONAL`, `OTRA`
 - `ubicacion` (VARCHAR)
@@ -112,7 +112,7 @@ Flujo estricto:
 
 ## 4. Fórmula de Compatibilidad (100 puntos)
 - **Encaje de rol y tareas (30 pts):** coincidencia con Backend/Java, IT/Sistemas/QA o Moderación/OSINT sin tareas excluidas.
-- **Tecnologías y herramientas (25 pts):** coincidencia con stack real (Java, SQL, PostgreSQL, Linux, Docker, Git, Maven, herramientas de moderación/análisis).
+- **Tecnologías y herramientas (25 pts):** coincidencia con stack real (Java, SQL, PostgreSQL, Linux, Docker, Git, Maven, Python, herramientas de moderación/análisis).
 - **Nivel y experiencia (15 pts):** Junior / sin experiencia previa / 0–2 años.
 - **Contrato, jornada y salario (15 pts):** indefinido/formativo, jornada completa (37.5–40h) y salario acorde o condiciones transparentes. Los 21.000 € brutos/año son una **referencia orientativa**, no un bloqueo: un salario menor o no publicado resta poco, y menos en puestos junior/entry-level. Los salarios mensuales se anualizan ×12 y se indica en el desglose.
 - **Ubicación, modalidad e idioma (15 pts):** Barcelona o 100 % remoto en España (12) > remoto internacional (10) > presencial/híbrido fuera de Barcelona (0), + idioma cubierto por los CVs (3).
