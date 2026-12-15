@@ -28,6 +28,8 @@ public record OfertaResumen(
         int scoreCompatibilidad,
         String probabilidadLlamada,
         String canalEnvio,
+        String urlAplicacion,
+        String borradorPresentacion,
         boolean esVentaEnFrio,
         String estado,
         LocalDateTime fechaDeteccion) {
