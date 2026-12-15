@@ -133,6 +133,10 @@ public class OfertaRepositorio {
             sql.append(" AND o.perfil_asignado = :perfil");
             p.put("perfil", f.perfil().name());
         }
+        if (f.levels() != null && !f.levels().isEmpty()) {
+            sql.append(" AND o.nivel IN (:levels)");
+            p.put("levels", f.levels().stream().map(Enum::name).toList());
+        }
         switch (f.ventasEnFrio()) {
             case EXCLUIR -> sql.append(" AND NOT o.es_venta_en_frio");
             case SOLO -> sql.append(" AND o.es_venta_en_frio");

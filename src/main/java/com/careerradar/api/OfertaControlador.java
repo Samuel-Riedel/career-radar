@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.careerradar.analisis.OfertaEntrada;
 import com.careerradar.dominio.EstadoOferta;
+import com.careerradar.dominio.Nivel;
 import com.careerradar.dominio.Perfil;
 import com.careerradar.persistencia.FiltroCola;
 import com.careerradar.persistencia.OfertaDetalle;
@@ -57,8 +58,10 @@ public class OfertaControlador {
             @RequestParam(required = false) Perfil perfil,
             @RequestParam(defaultValue = "INCLUIR") FiltroCola.VentasEnFrio ventasEnFrio,
             @RequestParam(defaultValue = "0") @Min(0) @Max(100) int scoreMinimo,
-            @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limite) {
-        return servicio.cola(new FiltroCola(estados, perfil, ventasEnFrio, scoreMinimo, limite));
+            @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limite,
+            // Level filter, e.g. nivel=JUNIOR,ENTRY_LEVEL,NO_ESPECIFICADO hides MID and SENIOR. Absent = every level.
+            @RequestParam(name = "nivel", required = false) List<Nivel> levels) {
+        return servicio.cola(new FiltroCola(estados, perfil, ventasEnFrio, scoreMinimo, limite, levels));
     }
 
     @GetMapping("/{id}")
