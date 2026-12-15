@@ -33,6 +33,7 @@ class SearchApiTest extends PruebaApi {
         r.add("career-radar.search.lever.base-url", () -> url);
         r.add("career-radar.search.getonbrd.base-url", () -> url);
         r.add("career-radar.search.infojobs.base-url", () -> url);
+        r.add("career-radar.search.ashby.base-url", () -> url);
         r.add("career-radar.search.infojobs.client-id", () -> "ij-id");
         r.add("career-radar.search.infojobs.client-secret", () -> "ij-secret");
     }
@@ -55,7 +56,7 @@ class SearchApiTest extends PruebaApi {
 
     @Test
     void seededSourcesExistButTestsNeverCallThem() throws Exception {
-        getUrl("/api/search/sources").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(24)));
+        getUrl("/api/search/sources").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(25)));
     }
 
     @Test
@@ -134,6 +135,49 @@ class SearchApiTest extends PruebaApi {
         assertThat(((java.math.BigDecimal) o.get("salario_min")).intValue()).isEqualTo(22000);
         assertThat(((java.math.BigDecimal) o.get("salario_max")).intValue()).isEqualTo(24000);
         assertThat(o.get("fecha_publicacion")).hasToString("2025-12-12");
+    }
+
+    @Test
+    void ashbyKeepsListedOffersInSpainAndOnlyPublishedSalaries() {
+        onlySources("ASHBY", "acmebcn", null);
+
+        SearchRunner.Summary s = runner.runAll();
+
+        assertThat(s.failedSources()).isZero();
+        assertThat(s.created()).isEqualTo(2);                // Barcelona hybrid + remote Spain
+        assertThat(s.skipped()).isEqualTo(1);                // New York; the unlisted one is never returned
+        assertThat(jdbc.queryForList("SELECT url_oferta FROM ofertas", String.class))
+                .doesNotContain("https://jobs.ashbyhq.com/acmebcn/2");
+        Map<String, Object> bcn = jdbc.queryForMap("SELECT * FROM ofertas WHERE url_oferta LIKE '%/1'");
+        assertThat(bcn.get("portal_origen")).isEqualTo("Ashby");
+        assertThat(bcn.get("empresa")).isEqualTo("Acmebcn");
+        assertThat(bcn.get("canal_envio")).isEqualTo("ATS_EXTERNO");
+        assertThat(bcn.get("url_aplicacion")).isEqualTo("https://jobs.ashbyhq.com/acmebcn/1/application");
+        assertThat(bcn.get("nivel")).isEqualTo("JUNIOR");
+        assertThat(bcn.get("modalidad")).isEqualTo("BARCELONA_HIBRIDO");
+        assertThat(bcn.get("salario_explicito")).isEqualTo(true);
+        assertThat(((java.math.BigDecimal) bcn.get("salario_min")).intValue()).isEqualTo(26000);
+        assertThat(bcn.get("fecha_publicacion")).hasToString("2025-12-11");
+        // The company chose not to show this salary: it is not used.
+        assertThat(jdbc.queryForObject("SELECT salario_explicito FROM ofertas WHERE url_oferta LIKE '%/4'", Boolean.class))
+                .isFalse();
+    }
+
+    @Test
+    void aPastedCareersLinkIsTurnedIntoTheBoardName() throws Exception {
+        postJson("/api/search/sources", "{\"kind\": \"ASHBY\", \"target\": \"https://jobs.ashbyhq.com/Acme.Labs/abc-123\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.target").value("acme.labs"));
+        postJson("/api/search/sources", "{\"kind\": \"GREENHOUSE\", \"target\": \"https://job-boards.greenhouse.io/newco/jobs/42\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.target").value("newco"));
+        postJson("/api/search/sources", "{\"kind\": \"GREENHOUSE\", \"target\": \"https://boards.greenhouse.io/embed/job_board?for=embedco\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.target").value("embedco"));
+        postJson("/api/search/sources", "{\"kind\": \"LEVER\", \"target\": \"https://jobs.lever.co/\"}")
+                .andExpect(status().isBadRequest());
+        postJson("/api/search/sources", "{\"kind\": \"ASHBY\", \"target\": \"a..b\"}")
+                .andExpect(status().isBadRequest());
     }
 
     @Test

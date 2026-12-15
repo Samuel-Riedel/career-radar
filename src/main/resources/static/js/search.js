@@ -73,7 +73,7 @@ function sourcesPanel(sources, status, root) {
 
 function newSourceForm(root) {
   const kind = el('select', { name: 'kind' }, SOURCE_KINDS.map(k => el('option', { value: k, text: label(k) })));
-  const target = el('input', { name: 'target', type: 'text', required: true, maxLength: 200, placeholder: 'java junior  ·  o el nombre del tablero, p. ej. wallapop' });
+  const target = el('input', { name: 'target', type: 'text', required: true, maxLength: 200, placeholder: 'java junior  ·  o el enlace de empleo de la empresa' });
   const location = el('input', { name: 'location', type: 'text', maxLength: 100, placeholder: 'Barcelona (vacío = toda España)' });
   const form = el('form', { className: 'form' },
     el('label', {}, 'Tipo', kind), el('label', {}, 'Búsqueda o tablero', target), el('label', {}, 'Lugar', location),
@@ -90,6 +90,6 @@ function newSourceForm(root) {
     }
   });
   return el('section', { className: 'panel' }, el('h3', { text: 'Añadir fuente' }),
-    el('p', { className: 'small muted', text: 'InfoJobs, Adzuna y Jooble: palabras clave + lugar (en InfoJobs, el nombre de la provincia). Get on Board: palabras clave (guarda solo remoto o España). Greenhouse y Lever: el nombre del tablero público de una empresa (de su URL de empleo).' }),
+    el('p', { className: 'small muted', text: 'InfoJobs, Adzuna y Jooble: palabras clave + lugar (en InfoJobs, el nombre de la provincia). Get on Board: palabras clave (guarda solo remoto o España). Greenhouse, Lever y Ashby: el enlace de empleo de la empresa (o solo el nombre de su tablero), p. ej. https://jobs.ashbyhq.com/capchase.' }),
     form);
 }

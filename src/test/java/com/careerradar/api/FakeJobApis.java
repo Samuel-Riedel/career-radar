@@ -10,7 +10,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
-/** A local stand-in for Adzuna, Jooble, Get on Board, InfoJobs, Greenhouse and Lever, so tests never reach the internet. */
+/** A local stand-in for Adzuna, Jooble, Get on Board, InfoJobs, Greenhouse, Lever and Ashby, so tests never reach the internet. */
 final class FakeJobApis {
 
     static final FakeJobApis INSTANCE = new FakeJobApis();
@@ -56,6 +56,8 @@ final class FakeJobApis {
                 json = query.contains("q=java+junior") && query.contains("province=barcelona") && query.contains("page=1")
                         ? INFOJOBS : "{\"offers\": [], \"totalPages\": 0}";
             }
+        } else if (path.equals("/posting-api/job-board/acmebcn") && query.contains("includeCompensation=true")) {
+            json = ASHBY;
         } else if (path.equals("/v0/postings/lodgify")) {
             json = LEVER;
         } else if (path.equals("/v1/api/jobs/es/search/1") && query.contains("app_id=test-id")) {
@@ -124,6 +126,26 @@ final class FakeJobApis {
               {"id": "noco", "title": "Oferta sin empresa", "link": "https://www.infojobs.net/x/of-inoco",
                "author": {}, "province": {"id": 9, "value": "Barcelona"}}
              ]}
+            """;
+
+    private static final String ASHBY = """
+            {"apiVersion": "1", "jobs": [
+              {"id": "1", "title": "Junior Backend Developer (Java)", "isListed": true,
+               "location": "Barcelona", "secondaryLocations": [{"location": "Madrid"}], "workplaceType": "Hybrid",
+               "employmentType": "FullTime", "publishedAt": "2025-12-11T10:00:00.000+00:00",
+               "jobUrl": "https://jobs.ashbyhq.com/acmebcn/1", "applyUrl": "https://jobs.ashbyhq.com/acmebcn/1/application",
+               "descriptionPlain": "Java, Spring Boot, PostgreSQL, Docker y Git. Contrato indefinido.",
+               "shouldDisplayCompensationOnJobPostings": true,
+               "compensation": {"compensationTierSummary": "€26K – €30K"}},
+              {"id": "2", "title": "Hidden role", "isListed": false, "location": "Barcelona",
+               "jobUrl": "https://jobs.ashbyhq.com/acmebcn/2", "descriptionPlain": "Not public"},
+              {"id": "3", "title": "Account Executive", "isListed": true, "location": "New York",
+               "workplaceType": "OnSite", "jobUrl": "https://jobs.ashbyhq.com/acmebcn/3", "descriptionPlain": "Sales"},
+              {"id": "4", "title": "Java Developer", "isListed": true, "location": "Remote - Spain", "isRemote": true,
+               "jobUrl": "https://jobs.ashbyhq.com/acmebcn/4", "descriptionPlain": "Java",
+               "shouldDisplayCompensationOnJobPostings": false,
+               "compensation": {"compensationTierSummary": "€90K – €120K"}}
+            ]}
             """;
 
     private static final String LEVER = """

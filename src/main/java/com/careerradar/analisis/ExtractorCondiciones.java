@@ -208,12 +208,14 @@ public class ExtractorCondiciones {
 
     /** "22.000 - 26.000 €", "€25,000 to €30,000". */
     private static final Pattern RANGO_EUROS = Pattern.compile(EUROS + "\\s*" + SIMBOLO + "?" + GUION + EUROS + "\\s*" + SIMBOLO + "?");
-    /** "22-26k", "22k - 26k €". */
-    private static final Pattern RANGO_K = Pattern.compile("\\b(\\d{2,3})\\s*k?\\s*€?" + GUION + "(\\d{2,3})\\s*k\\b");
+    /** "22-26k", "22k - 26k €", "€26K – €30K" (como lo escriben Ashby y otros ATS). */
+    private static final Pattern RANGO_K = Pattern.compile("\\b(\\d{2,3})\\s*k?\\s*€?" + GUION + "€?\\s*(\\d{2,3})\\s*k\\b");
     /** "24.000 €". */
     private static final Pattern UNICO_EUROS = Pattern.compile(EUROS + "\\s*" + SIMBOLO);
     /** "24k brutos", "30k€". Sin marca de dinero, "10k usuarios" no cuenta. */
     private static final Pattern UNICO_K = Pattern.compile("\\b(\\d{2,3})\\s?k\\s*" + MARCA_ANUAL);
+    /** "€28K": el símbolo delante ya marca que es dinero. */
+    private static final Pattern UNICO_K_EURO_DELANTE = Pattern.compile("€\\s?(\\d{2,3})\\s?k\\b");
     /** "1.400 - 1.600 € al mes". */
     private static final Pattern RANGO_MES = Pattern.compile(
             EUROS_MES + "\\s*" + SIMBOLO + "?" + GUION + EUROS_MES + "\\s*" + SIMBOLO + MARCA_MES);
@@ -247,8 +249,8 @@ public class ExtractorCondiciones {
             }
         }
         List<BigDecimal> unicos = new ArrayList<>();
-        for (Pattern unico : List.of(UNICO_EUROS, UNICO_K)) {
-            boolean enMiles = unico == UNICO_K;
+        for (Pattern unico : List.of(UNICO_EUROS, UNICO_K, UNICO_K_EURO_DELANTE)) {
+            boolean enMiles = unico != UNICO_EUROS;
             Matcher m = unico.matcher(texto);
             while (m.find()) {
                 BigDecimal a = euros(m.group(1), enMiles);

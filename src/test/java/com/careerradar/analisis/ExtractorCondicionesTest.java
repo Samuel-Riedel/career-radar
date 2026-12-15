@@ -54,7 +54,10 @@ class ExtractorCondicionesTest {
                 "Rango 24-28k | 24000 | 28000",
                 "Retribución: 24.000 € brutos anuales | 24000 | 24000",
                 "Hasta 30k brutos | 30000 | 30000",
-                "Sueldo 21000 euros | 21000 | 21000"})
+                "Sueldo 21000 euros | 21000 | 21000",
+                "Salario: €26K – €30K | 26000 | 30000",
+                "€26K - €30K • Offers Equity | 26000 | 30000",
+                "Salary: €28K | 28000 | 28000"})
         void leeCifrasAnualesExplicitas(String texto, BigDecimal min, BigDecimal max) {
             Condiciones c = de(texto);
             assertThat(c.salarioExplicito()).isTrue();
@@ -71,7 +74,9 @@ class ExtractorCondicionesTest {
                 "Más de 10k usuarios activos",
                 "Teléfono 934567890",
                 "Fundada en 2015, 50.000 clientes",
-                "Opción A: 24.000 €; opción B: 27.000 €"})
+                "Opción A: 24.000 €; opción B: 27.000 €",
+                "Salary: $90K – $120K",
+                "€15/hour, 10K followers"})
         void noGuardaSalarioSiNoEsUnaCifraClara(String texto) {
             Condiciones c = de(texto);
             assertThat(c.salarioExplicito()).isFalse();
