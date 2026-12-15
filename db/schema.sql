@@ -272,7 +272,7 @@ CREATE TRIGGER trg_historial_sin_truncate
 CREATE TABLE IF NOT EXISTS job_sources (
     id            SERIAL       PRIMARY KEY,
     kind          VARCHAR(20)  NOT NULL
-        CONSTRAINT job_sources_kind_check CHECK (kind IN ('ADZUNA', 'JOOBLE', 'GREENHOUSE', 'LEVER', 'GETONBRD', 'INFOJOBS', 'ASHBY')),
+        CONSTRAINT job_sources_kind_check CHECK (kind IN ('ADZUNA', 'JOOBLE', 'GREENHOUSE', 'LEVER', 'GETONBRD', 'INFOJOBS', 'ASHBY', 'FEINA_ACTIVA')),
     target        VARCHAR(200) NOT NULL CHECK (btrim(target) <> ''),
     location      VARCHAR(100),
     active        BOOLEAN      NOT NULL DEFAULT TRUE,
@@ -284,10 +284,10 @@ CREATE TABLE IF NOT EXISTS job_sources (
     last_created  INT
 );
 
--- Get on Board, InfoJobs (2026-12-15) and Ashby (2026-12-16): widen the kind CHECK on databases created before it (idempotent).
+-- Get on Board, InfoJobs (2026-12-15), Ashby and Feina Activa (2026-12-16): widen the kind CHECK on databases created before it (idempotent).
 ALTER TABLE job_sources DROP CONSTRAINT IF EXISTS job_sources_kind_check;
 ALTER TABLE job_sources ADD CONSTRAINT job_sources_kind_check
-    CHECK (kind IN ('ADZUNA', 'JOOBLE', 'GREENHOUSE', 'LEVER', 'GETONBRD', 'INFOJOBS', 'ASHBY'));
+    CHECK (kind IN ('ADZUNA', 'JOOBLE', 'GREENHOUSE', 'LEVER', 'GETONBRD', 'INFOJOBS', 'ASHBY', 'FEINA_ACTIVA'));
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_job_sources
     ON job_sources (kind, lower(btrim(target)), coalesce(lower(btrim(location)), ''));
@@ -317,7 +317,16 @@ INSERT INTO job_sources (kind, target, location) VALUES
     ('INFOJOBS', 'programador java', 'barcelona'),
     ('INFOJOBS', 'tecnico soporte informatico', 'barcelona'),
     ('INFOJOBS', 'java junior teletrabajo', NULL),
-    ('ASHBY', 'capchase', NULL)
+    ('ASHBY', 'capchase', NULL),
+    ('FEINA_ACTIVA', 'informat', 'Barcelona'),
+    ('FEINA_ACTIVA', 'programador', 'Barcelona'),
+    ('FEINA_ACTIVA', 'desenvolupador', 'Barcelona'),
+    ('FEINA_ACTIVA', 'desarrollador', 'Barcelona'),
+    ('FEINA_ACTIVA', 'helpdesk', 'Barcelona'),
+    ('FEINA_ACTIVA', 'soporte', 'Barcelona'),
+    ('FEINA_ACTIVA', 'sistemes', 'Barcelona'),
+    ('FEINA_ACTIVA', 'web', 'Barcelona'),
+    ('FEINA_ACTIVA', 'qa', 'Barcelona')
 ON CONFLICT DO NOTHING;
 
 COMMIT;

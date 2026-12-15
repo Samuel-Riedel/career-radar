@@ -26,7 +26,12 @@ public enum SourceKind {
      */
     INFOJOBS("InfoJobs", CanalEnvio.PORTAL_INTERNO, false),
     /** Public Ashby job board of one company (Ashby's documented job posting API, no key). */
-    ASHBY("Ashby", CanalEnvio.ATS_EXTERNO, true);
+    ASHBY("Ashby", CanalEnvio.ATS_EXTERNO, true),
+    /**
+     * Feina Activa (SOC, Generalitat de Catalunya) through its official open-data XML file. Words that
+     * must start a word of the title, plus an optional municipality.
+     */
+    FEINA_ACTIVA("Feina Activa", CanalEnvio.PORTAL_INTERNO, false);
 
     private final String portalName;
     private final CanalEnvio channel;
@@ -52,9 +57,9 @@ public enum SourceKind {
         return companyBoard;
     }
 
-    /** Only Adzuna, Jooble and InfoJobs take a place in the query; the rest ignore the location column. */
+    /** Only Adzuna, Jooble, InfoJobs and Feina Activa take a place; the rest ignore the location column. */
     public boolean acceptsLocation() {
-        return this == ADZUNA || this == JOOBLE || this == INFOJOBS;
+        return this == ADZUNA || this == JOOBLE || this == INFOJOBS || this == FEINA_ACTIVA;
     }
 
     /**

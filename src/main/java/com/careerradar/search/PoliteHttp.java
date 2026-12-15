@@ -62,7 +62,25 @@ public class PoliteHttp {
                 .header("Accept", "application/json");
     }
 
-    private synchronized JsonNode send(HttpRequest request) throws SourceException {
+    private JsonNode send(HttpRequest request) throws SourceException {
+        String text = sendForText(request);
+        try {
+            return json.readTree(text);
+        } catch (RuntimeException e) {
+            throw new SourceException("La respuesta no es JSON válido", e);
+        }
+    }
+
+    /** GET of a text document (Feina Activa publishes an XML file), with the same pacing and error rules. */
+    public String getText(String url, String accept) throws SourceException {
+        return sendForText(HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(120))
+                .header("User-Agent", USER_AGENT)
+                .header("Accept", accept)
+                .GET().build());
+    }
+
+    private synchronized String sendForText(HttpRequest request) throws SourceException {
         waitTurn();
         HttpResponse<String> response;
         try {
@@ -85,11 +103,7 @@ public class PoliteHttp {
         if (status >= 400) {
             throw new SourceException("Respuesta " + status, false);
         }
-        try {
-            return json.readTree(response.body());
-        } catch (RuntimeException e) {
-            throw new SourceException("La respuesta no es JSON válido", e);
-        }
+        return response.body();
     }
 
     private void waitTurn() throws SourceException {

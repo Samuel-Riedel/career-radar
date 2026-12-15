@@ -64,7 +64,7 @@ function sourcesPanel(sources, status, root) {
         return el('tr', {},
           el('td', { text: label(src.kind) }),
           el('td', { text: src.target }),
-          el('td', { text: src.location ?? (KINDS_WITH_LOCATION.includes(src.kind) ? 'Toda España' : 'Barcelona / España / remoto') }),
+          el('td', { text: src.location ?? (src.kind === 'FEINA_ACTIVA' ? 'Toda Cataluña' : KINDS_WITH_LOCATION.includes(src.kind) ? 'Toda España' : 'Barcelona / España / remoto') }),
           el('td', { className: 'small', text: format.dateTime(src.lastRunAt) }),
           el('td', { className: 'small' }, result),
           el('td', {}, el('label', { className: 'switch' }, box)));
@@ -90,6 +90,6 @@ function newSourceForm(root) {
     }
   });
   return el('section', { className: 'panel' }, el('h3', { text: 'Añadir fuente' }),
-    el('p', { className: 'small muted', text: 'InfoJobs, Adzuna y Jooble: palabras clave + lugar (en InfoJobs, el nombre de la provincia). Get on Board: palabras clave (guarda solo remoto o España). Greenhouse, Lever y Ashby: el enlace de empleo de la empresa (o solo el nombre de su tablero), p. ej. https://jobs.ashbyhq.com/capchase.' }),
+    el('p', { className: 'small muted', text: 'InfoJobs, Adzuna y Jooble: palabras clave + lugar (en InfoJobs, el nombre de la provincia). Feina Activa: palabras con las que empieza alguna palabra del título (informat encuentra informático e informàtic) + municipio (vacío = toda Cataluña). Get on Board: palabras clave (guarda solo remoto o España). Greenhouse, Lever y Ashby: el enlace de empleo de la empresa (o solo el nombre de su tablero), p. ej. https://jobs.ashbyhq.com/capchase.' }),
     form);
 }

@@ -49,6 +49,37 @@ class SearchUnitTest {
     }
 
     @Test
+    void feinaActivaWordsMustStartAWordOfTheTitle() {
+        assertThat(FeinaActivaClient.matches("TÈCNIC/A INFORMÀTIC/A", FeinaActivaClient.words("informat"))).isTrue();
+        assertThat(FeinaActivaClient.matches("Técnico/a Informático/a", FeinaActivaClient.words("Informát"))).isTrue();
+        assertThat(FeinaActivaClient.matches("TÉCNICO/A IT SOPORTE N2", FeinaActivaClient.words("soporte it"))).isTrue();
+        assertThat(FeinaActivaClient.matches("DESINFORMACIÓ", FeinaActivaClient.words("informa"))).isFalse();
+        assertThat(FeinaActivaClient.matches("ORIENTADOR/A LABORAL", FeinaActivaClient.words("it"))).isFalse();
+        assertThat(FeinaActivaClient.words("  ")).isEmpty();
+    }
+
+    @Test
+    void feinaActivaConditionsAreWrittenInSpanishWordForWord() {
+        assertThat(FeinaActivaClient.contract("Contracte laboral indefinit")).isEqualTo("Contrato indefinido");
+        assertThat(FeinaActivaClient.contract("Contracte laboral temporal (6 mesos)")).isEqualTo("Contrato temporal (6 meses)");
+        assertThat(FeinaActivaClient.contract("Contracte mercantil (només ofertes)")).isEqualTo("Contrato mercantil (autónomo)");
+        assertThat(FeinaActivaClient.contract("Contracte laboral indiferent")).isNull();
+        assertThat(FeinaActivaClient.workday("Jornada parcial (20 hores - jornada setmanal)")).isEqualTo("Jornada parcial (20 horas semanales)");
+        assertThat(FeinaActivaClient.workday("Jornada indiferent")).isNull();
+        assertThat(FeinaActivaClient.salary("1500", "1600")).isEqualTo("1500 - 1600 € brutos al mes");
+        assertThat(FeinaActivaClient.salary("820", "820")).isEqualTo("820 € brutos al mes");
+        assertThat(FeinaActivaClient.salary(null, null)).isNull();
+        assertThat(FeinaActivaClient.location("SANT CUGAT DEL VALLÈS", "BARCELONA")).isEqualTo("Sant Cugat Del Vallès, Barcelona");
+    }
+
+    @Test
+    void feinaActivaRefusesXmlWithADoctype() {
+        String evil = "<?xml version=\"1.0\"?><!DOCTYPE x [<!ENTITY e SYSTEM \"file:///etc/passwd\">]>"
+                + "<ofertes><feinaactiva><ad><url>u</url><title>&e;</title></ad></feinaactiva></ofertes>";
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> FeinaActivaClient.parse(evil)).isInstanceOf(SourceException.class);
+    }
+
+    @Test
     void infoJobsProvinceNamesBecomeItsDictionaryKeys() {
         assertThat(InfoJobsClient.provinceSlug("Barcelona")).isEqualTo("barcelona");
         assertThat(InfoJobsClient.provinceSlug("Santa Cruz de Tenerife")).isEqualTo("santa-cruz-de-tenerife");

@@ -10,7 +10,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
-/** A local stand-in for Adzuna, Jooble, Get on Board, InfoJobs, Greenhouse, Lever and Ashby, so tests never reach the internet. */
+/** A local stand-in for Adzuna, Jooble, Get on Board, InfoJobs, Greenhouse, Lever, Ashby and Feina Activa, so tests never reach the internet. */
 final class FakeJobApis {
 
     static final FakeJobApis INSTANCE = new FakeJobApis();
@@ -56,6 +56,8 @@ final class FakeJobApis {
                 json = query.contains("q=java+junior") && query.contains("province=barcelona") && query.contains("page=1")
                         ? INFOJOBS : "{\"offers\": [], \"totalPages\": 0}";
             }
+        } else if (path.equals("/api/offers/offers-xml")) {
+            json = FEINA_ACTIVA;                                   // XML, served the same way
         } else if (path.equals("/posting-api/job-board/acmebcn") && query.contains("includeCompensation=true")) {
             json = ASHBY;
         } else if (path.equals("/v0/postings/lodgify")) {
@@ -126,6 +128,32 @@ final class FakeJobApis {
               {"id": "noco", "title": "Oferta sin empresa", "link": "https://www.infojobs.net/x/of-inoco",
                "author": {}, "province": {"id": 9, "value": "Barcelona"}}
              ]}
+            """;
+
+    private static final String FEINA_ACTIVA = """
+            <ofertes><feinaactiva>
+            <ad><id>FA1</id><url>https://feinaactiva.gencat.cat/search/offers/detail/FA1</url>
+              <title>TÈCNIC/A INFORMÀTIC/A JUNIOR</title>
+              <content>Suport a usuaris, manteniment d&apos;equips, Linux, Windows i xarxes. Ticketing amb GLPI.</content>
+              <company>Empresa Sector Informàtica</company><experience>Sense experiència</experience>
+              <requirements>català, espanyol</requirements><studies></studies><category/>
+              <contract>Contracte laboral indefinit</contract><workingHours>Jornada completa</workingHours>
+              <date>10/12/2026</date><salaryMin>1800</salaryMin><salaryMax>2000</salaryMax>
+              <city>BARCELONA</city><region>BARCELONA</region><status>PUBLISHED</status><origin>FA</origin></ad>
+            <ad><id>FA2</id><url>https://feinaactiva.gencat.cat/search/offers/detail/FA2</url>
+              <title>TÉCNICO/A INFORMÁTICO/A</title><content>Soporte informático.</content><company>Otra SL</company>
+              <contract>Contracte laboral temporal (6 mesos)</contract><workingHours>Jornada parcial (20 hores - jornada setmanal)</workingHours>
+              <date>11/12/2026</date><city>SABADELL</city><region>BARCELONA</region><status>PUBLISHED</status></ad>
+            <ad><id>FA3</id><url>https://feinaactiva.gencat.cat/search/offers/detail/FA3</url>
+              <title>AUXILIAR ADMINISTRATIU/IVA</title><content>Coneixements d&apos;informàtica a nivell usuari.</content>
+              <company>Gestoria</company><contract>Contracte laboral indefinit</contract><workingHours>Jornada completa</workingHours>
+              <date>12/12/2026</date><city>BARCELONA</city><region>BARCELONA</region><status>PUBLISHED</status></ad>
+            </feinaactiva><sicas>
+            <ad><id>S1</id><url>https://feinaactiva.gencat.cat/search/offers/detail/S1</url>
+              <title>INFORMÀTIC/A DE SISTEMES</title><content>Administració de sistemes Linux.</content>
+              <contract>Contracte laboral temporal</contract><workingHours>Jornada completa</workingHours>
+              <date>13/12/2026</date><city>BARCELONA</city><region>BARCELONA</region><status>PUBLISHED</status></ad>
+            </sicas></ofertes>
             """;
 
     private static final String ASHBY = """
