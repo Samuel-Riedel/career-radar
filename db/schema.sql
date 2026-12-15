@@ -250,4 +250,47 @@ CREATE TRIGGER trg_historial_sin_truncate
     BEFORE TRUNCATE ON historial_estados
     FOR EACH STATEMENT EXECUTE FUNCTION fn_bloquear_modificacion_historica();
 
+-- -----------------------------------------------------------------------------
+-- Fase 5: fuentes de la búsqueda automática (solo APIs públicas u oficiales).
+-- Una fila = una búsqueda (palabras clave + ubicación en Adzuna/Jooble) o el
+-- tablero público de una empresa (Greenhouse/Lever). Para dejar de usar una
+-- fuente se desactiva (active = FALSE); last_* guarda el resultado de la última pasada.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS job_sources (
+    id            SERIAL       PRIMARY KEY,
+    kind          VARCHAR(20)  NOT NULL CHECK (kind IN ('ADZUNA', 'JOOBLE', 'GREENHOUSE', 'LEVER')),
+    target        VARCHAR(200) NOT NULL CHECK (btrim(target) <> ''),
+    location      VARCHAR(100),
+    active        BOOLEAN      NOT NULL DEFAULT TRUE,
+    created_at    TIMESTAMP    NOT NULL DEFAULT NOW(),
+    last_run_at   TIMESTAMP,
+    last_status   VARCHAR(20)  CHECK (last_status IN ('OK', 'ERROR', 'BLOCKED', 'NO_KEY')),
+    last_message  TEXT,
+    last_found    INT,
+    last_created  INT
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_job_sources
+    ON job_sources (kind, lower(btrim(target)), coalesce(lower(btrim(location)), ''));
+
+INSERT INTO job_sources (kind, target, location) VALUES
+    ('ADZUNA', 'java junior', 'Barcelona'),
+    ('ADZUNA', 'desarrollador java', 'Barcelona'),
+    ('ADZUNA', 'tecnico sistemas junior', 'Barcelona'),
+    ('ADZUNA', 'soporte informatico', 'Barcelona'),
+    ('ADZUNA', 'qa tester', 'Barcelona'),
+    ('ADZUNA', 'moderador contenido', 'Barcelona'),
+    ('ADZUNA', 'java junior teletrabajo', NULL),
+    ('JOOBLE', 'java junior', 'Barcelona'),
+    ('JOOBLE', 'tecnico sistemas junior', 'Barcelona'),
+    ('JOOBLE', 'qa tester junior', 'Barcelona'),
+    ('JOOBLE', 'moderador de contenido', 'Barcelona'),
+    ('JOOBLE', 'java junior remoto', 'España'),
+    ('GREENHOUSE', 'wallapop', NULL),
+    ('GREENHOUSE', 'typeform', NULL),
+    ('GREENHOUSE', 'newrelic', NULL),
+    ('GREENHOUSE', 'bitpanda', NULL),
+    ('LEVER', 'lodgify', NULL)
+ON CONFLICT DO NOTHING;
+
 COMMIT;

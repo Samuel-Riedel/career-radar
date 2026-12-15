@@ -87,6 +87,7 @@ function domainsPanel(domains, root, onChange) {
 export function renderUpcoming(root) {
   const cards = [
     ['Lectura de respuestas por email', 'Leer tu correo (Outlook, Microsoft Graph) y mover cada oferta de estado sola cuando una empresa responda: entrevista, prueba técnica o rechazo.'],
+    ['Más fuentes de ofertas', 'API oficial de InfoJobs (con clave de desarrollador) y más tableros públicos de empresas de Barcelona.'],
     ['Detección de reposts', 'Reconocer la misma oferta publicada otra vez (o en otro portal) aunque cambie la URL, y avisar de cuánto tiempo lleva abierta.'],
     ['Alertas', 'Aviso por Telegram o WhatsApp cuando entre una oferta con 90 o más, o cuando una candidatura cambie de estado.'],
     ['Borrador de presentación', 'Carta breve generada solo con lo que dice el CV asignado, lista para copiar (necesita los PDFs).'],
