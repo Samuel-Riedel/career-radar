@@ -45,6 +45,11 @@ public class PoliteHttp {
         return send(base(url).GET().build());
     }
 
+    /** GET with an Authorization header (InfoJobs uses HTTP Basic with the app's client id and secret). */
+    public JsonNode getJson(String url, String authorization) throws SourceException {
+        return send(base(url).header("Authorization", authorization).GET().build());
+    }
+
     public JsonNode postJson(String url, Object body) throws SourceException {
         return send(base(url).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build());

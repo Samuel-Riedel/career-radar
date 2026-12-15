@@ -49,6 +49,33 @@ class SearchUnitTest {
     }
 
     @Test
+    void infoJobsProvinceNamesBecomeItsDictionaryKeys() {
+        assertThat(InfoJobsClient.provinceSlug("Barcelona")).isEqualTo("barcelona");
+        assertThat(InfoJobsClient.provinceSlug("Santa Cruz de Tenerife")).isEqualTo("santa-cruz-de-tenerife");
+        assertThat(InfoJobsClient.provinceSlug("  Málaga ")).isEqualTo("malaga");
+        assertThat(InfoJobsClient.provinceSlug("")).isNull();
+        assertThat(InfoJobsClient.provinceSlug(null)).isNull();
+    }
+
+    @Test
+    void infoJobsSalaryAndLocationAreWrittenAsPublished() {
+        var json = tools.jackson.databind.json.JsonMapper.builder().build();
+        var offer = json.readTree("""
+                {"city": "Sant Cugat del Vallès", "province": {"id": 9, "value": "Barcelona"},
+                 "teleworking": {"id": 2, "value": "Solo teletrabajo"},
+                 "salaryMin": {"id": 5, "value": "1.400 €"}, "salaryPeriod": {"id": 2, "value": "Bruto/mes"}}""");
+        assertThat(InfoJobsClient.salary(offer)).isEqualTo("1.400 € Bruto/mes");
+        assertThat(InfoJobsClient.location(offer)).isEqualTo("Sant Cugat del Vallès, Barcelona (Solo teletrabajo)");
+        var noSalary = json.readTree("""
+                {"city": "Barcelona", "province": {"id": 9, "value": "Barcelona"},
+                 "salaryMin": {"id": 0, "value": "(seleccionar)"}, "salaryDescription": ""}""");
+        assertThat(InfoJobsClient.salary(noSalary)).isNull();
+        assertThat(InfoJobsClient.location(noSalary)).isEqualTo("Barcelona");
+        assertThat(InfoJobsClient.salary(json.readTree("{\"salaryDescription\": \"18.000€ - 21.000€ Bruto/año\"}")))
+                .isEqualTo("18.000€ - 21.000€ Bruto/año");
+    }
+
+    @Test
     void getOnBoardLocationSaysWhatKindOfRemote() {
         var json = tools.jackson.databind.json.JsonMapper.builder().build();
         assertThat(GetOnBoardClient.location(json.readTree("{\"remote\": true, \"remote_modality\": \"fully_remote\", \"countries\": [\"Remote\"]}")))

@@ -25,6 +25,10 @@ services:
       ADZUNA_APP_ID: ${ADZUNA_APP_ID:-}
       ADZUNA_APP_KEY: ${ADZUNA_APP_KEY:-}
       JOOBLE_API_KEY: ${JOOBLE_API_KEY:-}
+      INFOJOBS_CLIENT_ID: ${INFOJOBS_CLIENT_ID:-}
+      INFOJOBS_CLIENT_SECRET: ${INFOJOBS_CLIENT_SECRET:-}
+      # Jooble keys belong to one country site; this key is for Spain.
+      CAREERRADAR_SEARCH_JOOBLE_BASEURL: https://es.jooble.org
     volumes:
       - ./cvs:/app/cvs:ro
     ports:

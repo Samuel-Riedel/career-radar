@@ -32,6 +32,9 @@ class SearchApiTest extends PruebaApi {
         r.add("career-radar.search.greenhouse.base-url", () -> url);
         r.add("career-radar.search.lever.base-url", () -> url);
         r.add("career-radar.search.getonbrd.base-url", () -> url);
+        r.add("career-radar.search.infojobs.base-url", () -> url);
+        r.add("career-radar.search.infojobs.client-id", () -> "ij-id");
+        r.add("career-radar.search.infojobs.client-secret", () -> "ij-secret");
     }
 
     /** Only the test sources are active: the real seeded ones must never be called from tests. */
@@ -52,7 +55,7 @@ class SearchApiTest extends PruebaApi {
 
     @Test
     void seededSourcesExistButTestsNeverCallThem() throws Exception {
-        getUrl("/api/search/sources").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(20)));
+        getUrl("/api/search/sources").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(24)));
     }
 
     @Test
@@ -105,6 +108,32 @@ class SearchApiTest extends PruebaApi {
         assertThat(o.get("modalidad")).isEqualTo("REMOTO_INTERNACIONAL");
         assertThat(o.get("salario_explicito")).isEqualTo(false); // structured USD numbers are not used
         assertThat(o.get("fecha_publicacion")).hasToString("2025-12-10");
+    }
+
+    @Test
+    void infoJobsUsesTheAppCredentialsAndItsPublishedConditions() {
+        onlySources("INFOJOBS", "java junior", "barcelona"); // seeded source; capitalised names are unit-tested
+
+        SearchRunner.Summary s = runner.runAll();
+
+        assertThat(s.failedSources()).isZero();
+        assertThat(s.created()).isEqualTo(1);
+        assertThat(s.skipped()).isEqualTo(1);              // no company: nothing is invented
+        assertThat(FakeJobApis.INSTANCE.requests).anyMatch(r -> r.startsWith("GET /api/9/offer?q=java+junior")
+                && r.contains("province=barcelona"));
+        Map<String, Object> o = jdbc.queryForMap("SELECT * FROM ofertas");
+        assertThat(o.get("portal_origen")).isEqualTo("InfoJobs");
+        assertThat(o.get("empresa")).isEqualTo("Acme Software SL");
+        assertThat(o.get("canal_envio")).isEqualTo("PORTAL_INTERNO");
+        assertThat(o.get("perfil_asignado")).isEqualTo("DEV");
+        assertThat(o.get("nivel")).isEqualTo("JUNIOR");
+        assertThat(o.get("modalidad")).isEqualTo("BARCELONA_HIBRIDO");
+        assertThat(o.get("tipo_contrato")).isEqualTo("INDEFINIDO");
+        assertThat(o.get("tipo_jornada")).isEqualTo("COMPLETA");
+        assertThat(o.get("salario_explicito")).isEqualTo(true);
+        assertThat(((java.math.BigDecimal) o.get("salario_min")).intValue()).isEqualTo(22000);
+        assertThat(((java.math.BigDecimal) o.get("salario_max")).intValue()).isEqualTo(24000);
+        assertThat(o.get("fecha_publicacion")).hasToString("2025-12-12");
     }
 
     @Test

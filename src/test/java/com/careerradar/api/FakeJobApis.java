@@ -10,7 +10,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
-/** A local stand-in for Adzuna, Jooble, Greenhouse and Lever, so tests never reach the internet. */
+/** A local stand-in for Adzuna, Jooble, Get on Board, InfoJobs, Greenhouse and Lever, so tests never reach the internet. */
 final class FakeJobApis {
 
     static final FakeJobApis INSTANCE = new FakeJobApis();
@@ -47,6 +47,15 @@ final class FakeJobApis {
         } else if (path.equals("/api/v0/search/jobs") && query.contains("query=qa") && query.contains("page=1")
                 && query.contains("expand=")) {
             json = GETONBOARD;
+        } else if (path.equals("/api/9/offer")) {
+            // Basic base64("ij-id:ij-secret")
+            if (!"Basic aWotaWQ6aWotc2VjcmV0".equals(ex.getRequestHeaders().getFirst("Authorization"))) {
+                status = 401;
+                json = "{\"error\":\"102\",\"error_description\":\"Client credentials not valid\"}";
+            } else {
+                json = query.contains("q=java+junior") && query.contains("province=barcelona") && query.contains("page=1")
+                        ? INFOJOBS : "{\"offers\": [], \"totalPages\": 0}";
+            }
         } else if (path.equals("/v0/postings/lodgify")) {
             json = LEVER;
         } else if (path.equals("/v1/api/jobs/es/search/1") && query.contains("app_id=test-id")) {
@@ -94,6 +103,27 @@ final class FakeJobApis {
                  "company": {"data": {"id": "b", "type": "company", "attributes": {"name": "Beta"}}}}}
             ],
              "meta": {"page": 1, "per_page": 50, "total_pages": 1}}
+            """;
+
+    private static final String INFOJOBS = """
+            {"totalResults": 2, "currentPage": 1, "totalPages": 1, "pageSize": 50,
+             "offers": [
+              {"id": "abc123", "title": "Programador/a Java Junior",
+               "link": "https://www.infojobs.net/barcelona/programador-java-junior/of-iabc123",
+               "city": "Barcelona", "province": {"id": 9, "value": "Barcelona"},
+               "author": {"id": "1", "name": "Acme Software SL"},
+               "published": "2025-12-12T09:30:00.000Z",
+               "requirementMin": "Java, Spring Boot, SQL y Git. Ganas de aprender.",
+               "experienceMin": {"id": 1, "value": "No Requerida"},
+               "contractType": {"id": 1, "value": "Indefinido"},
+               "workDay": {"id": 1, "value": "Completa"},
+               "teleworking": {"id": 3, "value": "Híbrido"},
+               "study": {"id": 1, "value": "Ciclo Formativo Grado Superior"},
+               "salaryMin": {"id": 10, "value": "22.000 €"}, "salaryMax": {"id": 11, "value": "24.000 €"},
+               "salaryPeriod": {"id": 3, "value": "Bruto/año"}, "salaryDescription": ""},
+              {"id": "noco", "title": "Oferta sin empresa", "link": "https://www.infojobs.net/x/of-inoco",
+               "author": {}, "province": {"id": 9, "value": "Barcelona"}}
+             ]}
             """;
 
     private static final String LEVER = """
