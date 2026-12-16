@@ -60,7 +60,7 @@ ON CONFLICT (dominio) DO NOTHING;
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS categorias_config (
     codigo          VARCHAR(20)   PRIMARY KEY
-        CONSTRAINT chk_categorias_codigo CHECK (codigo IN ('DEV', 'IT', 'MOD_OPS', 'CALL_CENTER')),
+        CONSTRAINT chk_categorias_codigo CHECK (codigo IN ('DEV', 'IT', 'MOD_OPS', 'CALL_CENTER', 'EXPLORAR')),
     nombre_visible  VARCHAR(100)  NOT NULL,
     activa          BOOLEAN       NOT NULL DEFAULT TRUE,
     cv_es_default   VARCHAR(50)   NOT NULL,
@@ -72,7 +72,8 @@ CREATE TABLE IF NOT EXISTS categorias_config (
             ('DEV',         'CV_Dev_ES.pdf',        'CV_Dev_EN.pdf'),
             ('IT',          'CV_IT_ES.pdf',         'CV_IT_EN.pdf'),
             ('MOD_OPS',     'CV_ModOps_ES.pdf',     'CV_ModOps_EN.pdf'),
-            ('CALL_CENTER', 'CV_CallCenter_ES.pdf', 'CV_CallCenter_EN.pdf')
+            ('CALL_CENTER', 'CV_CallCenter_ES.pdf', 'CV_CallCenter_EN.pdf'),
+            ('EXPLORAR',    'CV_Explorar_ES.pdf',   'CV_Explorar_EN.pdf')
         )
     )
 );
@@ -101,7 +102,7 @@ CREATE TABLE IF NOT EXISTS ofertas (
     empresa                VARCHAR(255)  NOT NULL,
     titulo_puesto          VARCHAR(255)  NOT NULL,
     perfil_asignado        VARCHAR(20)   NOT NULL
-        CONSTRAINT chk_ofertas_perfil CHECK (perfil_asignado IN ('DEV', 'IT', 'MOD_OPS', 'CALL_CENTER')),
+        CONSTRAINT chk_ofertas_perfil CHECK (perfil_asignado IN ('DEV', 'IT', 'MOD_OPS', 'CALL_CENTER', 'EXPLORAR')),
     idioma                 VARCHAR(5)    NOT NULL
         CONSTRAINT chk_ofertas_idioma CHECK (idioma IN ('ES', 'EN', 'CA')),
     cv_archivo             VARCHAR(50)   NOT NULL,
@@ -177,7 +178,10 @@ CREATE TABLE IF NOT EXISTS ofertas (
             ('DEV',         'CA', 'CV_Dev_ES.pdf'),
             ('IT',          'CA', 'CV_IT_ES.pdf'),
             ('MOD_OPS',     'CA', 'CV_ModOps_ES.pdf'),
-            ('CALL_CENTER', 'CA', 'CV_CallCenter_ES.pdf')
+            ('CALL_CENTER', 'CA', 'CV_CallCenter_ES.pdf'),
+            ('EXPLORAR',    'ES', 'CV_Explorar_ES.pdf'),
+            ('EXPLORAR',    'EN', 'CV_Explorar_EN.pdf'),
+            ('EXPLORAR',    'CA', 'CV_Explorar_ES.pdf')
         )
     ),
     -- Regla 7: sin salario explícito en la oferta no se guardan cifras.
@@ -240,8 +244,55 @@ ALTER TABLE ofertas ADD CONSTRAINT chk_ofertas_cv_coherente CHECK (
         ('DEV',         'CA', 'CV_Dev_ES.pdf'),
         ('IT',          'CA', 'CV_IT_ES.pdf'),
         ('MOD_OPS',     'CA', 'CV_ModOps_ES.pdf'),
-        ('CALL_CENTER', 'CA', 'CV_CallCenter_ES.pdf')
+        ('CALL_CENTER', 'CA', 'CV_CallCenter_ES.pdf'),
+        ('EXPLORAR',    'ES', 'CV_Explorar_ES.pdf'),
+        ('EXPLORAR',    'EN', 'CV_Explorar_EN.pdf'),
+        ('EXPLORAR',    'CA', 'CV_Explorar_ES.pdf')
     )
+);
+
+-- -----------------------------------------------------------------------------
+-- Category EXPLORAR and Samuel's daily sheet (2026-12-16).
+-- EXPLORAR: alternative jobs Samuel picks in his sheet; its CVs will be added by him.
+-- Idempotent: widens the CHECKs, adds the column and the table; no row is changed.
+-- -----------------------------------------------------------------------------
+ALTER TABLE categorias_config DROP CONSTRAINT IF EXISTS chk_categorias_codigo;
+ALTER TABLE categorias_config ADD CONSTRAINT chk_categorias_codigo
+    CHECK (codigo IN ('DEV', 'IT', 'MOD_OPS', 'CALL_CENTER', 'EXPLORAR'));
+ALTER TABLE categorias_config DROP CONSTRAINT IF EXISTS chk_categorias_cv;
+ALTER TABLE categorias_config ADD CONSTRAINT chk_categorias_cv CHECK (
+    (codigo, cv_es_default, cv_en_default) IN (
+        ('DEV',         'CV_Dev_ES.pdf',        'CV_Dev_EN.pdf'),
+        ('IT',          'CV_IT_ES.pdf',         'CV_IT_EN.pdf'),
+        ('MOD_OPS',     'CV_ModOps_ES.pdf',     'CV_ModOps_EN.pdf'),
+        ('CALL_CENTER', 'CV_CallCenter_ES.pdf', 'CV_CallCenter_EN.pdf'),
+        ('EXPLORAR',    'CV_Explorar_ES.pdf',   'CV_Explorar_EN.pdf')
+    )
+);
+INSERT INTO categorias_config (codigo, nombre_visible, activa, cv_es_default, cv_en_default) VALUES
+    ('EXPLORAR', 'Por descubrir (puestos alternativos)', TRUE, 'CV_Explorar_ES.pdf', 'CV_Explorar_EN.pdf')
+ON CONFLICT (codigo) DO NOTHING;
+
+ALTER TABLE ofertas DROP CONSTRAINT IF EXISTS chk_ofertas_perfil;
+ALTER TABLE ofertas ADD CONSTRAINT chk_ofertas_perfil
+    CHECK (perfil_asignado IN ('DEV', 'IT', 'MOD_OPS', 'CALL_CENTER', 'EXPLORAR'));
+
+-- Offers that came from Samuel's sheet, so the dashboard can hide or show them with one button.
+ALTER TABLE ofertas ADD COLUMN IF NOT EXISTS importada_de_hoja BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE INDEX IF NOT EXISTS idx_ofertas_importada_de_hoja ON ofertas (importada_de_hoja);
+
+-- A copy of every sheet file Samuel imports, exactly as uploaded (the daily offline copy).
+-- Insert-only: rows are never changed or deleted.
+CREATE TABLE IF NOT EXISTS importaciones_hoja (
+    id              SERIAL        PRIMARY KEY,
+    nombre_archivo  VARCHAR(255)  NOT NULL,
+    contenido       TEXT          NOT NULL,
+    filas           INT           NOT NULL,
+    nuevas          INT           NOT NULL,
+    duplicadas      INT           NOT NULL,
+    descartadas     INT           NOT NULL,
+    estados_pasados INT           NOT NULL,
+    importado_en    TIMESTAMP     NOT NULL DEFAULT NOW()
 );
 
 -- -----------------------------------------------------------------------------
@@ -290,6 +341,17 @@ CREATE TRIGGER trg_historial_inmutable
 DROP TRIGGER IF EXISTS trg_historial_sin_truncate ON historial_estados;
 CREATE TRIGGER trg_historial_sin_truncate
     BEFORE TRUNCATE ON historial_estados
+    FOR EACH STATEMENT EXECUTE FUNCTION fn_bloquear_modificacion_historica();
+
+-- The copies of Samuel's sheets are kept as uploaded: no UPDATE, DELETE or TRUNCATE.
+DROP TRIGGER IF EXISTS trg_importaciones_hoja_inmutable ON importaciones_hoja;
+CREATE TRIGGER trg_importaciones_hoja_inmutable
+    BEFORE UPDATE OR DELETE ON importaciones_hoja
+    FOR EACH ROW EXECUTE FUNCTION fn_bloquear_modificacion_historica();
+
+DROP TRIGGER IF EXISTS trg_importaciones_hoja_sin_truncate ON importaciones_hoja;
+CREATE TRIGGER trg_importaciones_hoja_sin_truncate
+    BEFORE TRUNCATE ON importaciones_hoja
     FOR EACH STATEMENT EXECUTE FUNCTION fn_bloquear_modificacion_historica();
 
 -- -----------------------------------------------------------------------------

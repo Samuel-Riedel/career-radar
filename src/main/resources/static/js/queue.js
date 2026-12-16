@@ -5,7 +5,7 @@ import { label, STATES, PROFILES } from './labels.js';
 
 const DEFAULT_FILTERS = {
   orden: 'SCORE_DESC', estado: 'DETECTADA,LISTA_PARA_REVISAR', perfil: '', nivel: '', modalidad: '',
-  ventasEnFrio: 'INCLUIR', scoreMinimo: '0', texto: '', limite: '200',
+  ventasEnFrio: 'INCLUIR', hoja: 'INCLUDE', scoreMinimo: '0', texto: '', limite: '200',
 };
 const SORTS = [
   ['SCORE_DESC', 'Mayor puntuación primero', 'de mayor a menor puntuación'],
@@ -73,6 +73,8 @@ function filterBar(root) {
       ['OTRA', 'Otra ubicación'],
     ], 'Modalidad'),
     select('ventasEnFrio', [['INCLUIR', 'Mostrar'], ['EXCLUIR', 'Ocultar'], ['SOLO', 'Solo ventas en frío']], 'Ventas en frío'),
+    // One click hides (or shows only) the offers that came from your daily sheet; nothing is deleted.
+    select('hoja', [['INCLUDE', 'Mostrar'], ['EXCLUDE', 'Ocultar'], ['ONLY', 'Solo de la hoja']], 'Hoja diaria'),
     el('label', {}, 'Puntuación mínima',
       el('input', { type: 'number', min: 0, max: 100, value: filters.scoreMinimo, attrs: { style: 'width:6rem' },
         on: { change: e => { filters.scoreMinimo = String(Math.min(100, Math.max(0, Number(e.target.value) || 0))); reload(); } } })),
@@ -142,7 +144,8 @@ function offerCard(o, reload) {
         languageFlag(o.idioma),
         levelBadge(o.nivel),
         o.estado === 'LISTA_PARA_REVISAR' ? el('span', { className: 'badge badge-ready', text: '✓ Lista para revisar' }) : el('span', { className: 'badge', text: label(o.estado) }),
-        o.esVentaEnFrio ? el('span', { className: 'badge badge-cold', text: '☎ Ventas en frío' }) : null),
+        o.esVentaEnFrio ? el('span', { className: 'badge badge-cold', text: '☎ Ventas en frío' }) : null,
+        o.importadaDeHoja ? el('span', { className: 'badge badge-sheet', text: '📄 Hoja', attrs: { title: 'Viene de tu hoja diaria' } }) : null),
       el('div', { className: 'muted', text: `${o.empresa} · ${o.portalOrigen}` }),
       el('dl', { className: 'facts' }, facts.map(([k, v]) => el('div', {}, el('dt', { text: k }), el('dd', { text: v })))),
       o.tecnologias?.length ? el('div', { className: 'row' }, o.tecnologias.map(t => el('span', { className: 'chip', text: t }))) : null,

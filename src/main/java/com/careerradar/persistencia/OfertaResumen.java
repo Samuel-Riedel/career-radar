@@ -32,5 +32,7 @@ public record OfertaResumen(
         String borradorPresentacion,
         boolean esVentaEnFrio,
         String estado,
-        LocalDateTime fechaDeteccion) {
+        LocalDateTime fechaDeteccion,
+        /** True when it came from Samuel's daily sheet. */
+        boolean importadaDeHoja) {
 }

@@ -6,7 +6,7 @@ import com.careerradar.dominio.Perfil;
 /**
  * Los CVs estáticos y verificados. Son los ÚNICOS archivos que el sistema
  * puede asignar a una oferta; nunca se generan ni modifican.
- * Los 6 originales más los 2 de CALL_CENTER (pendientes de crear por Samuel).
+ * Los 6 originales más los 2 de CALL_CENTER y los 2 de EXPLORAR (pendientes de crear por Samuel).
  */
 public enum CvEstatico {
     DEV_ES(Perfil.DEV, Idioma.ES, "CV_Dev_ES.pdf"),
@@ -16,7 +16,10 @@ public enum CvEstatico {
     MOD_OPS_ES(Perfil.MOD_OPS, Idioma.ES, "CV_ModOps_ES.pdf"),
     MOD_OPS_EN(Perfil.MOD_OPS, Idioma.EN, "CV_ModOps_EN.pdf"),
     CALL_CENTER_ES(Perfil.CALL_CENTER, Idioma.ES, "CV_CallCenter_ES.pdf"),
-    CALL_CENTER_EN(Perfil.CALL_CENTER, Idioma.EN, "CV_CallCenter_EN.pdf");
+    CALL_CENTER_EN(Perfil.CALL_CENTER, Idioma.EN, "CV_CallCenter_EN.pdf"),
+    // EXPLORAR (alternative jobs from the daily sheet): Samuel will create these two.
+    EXPLORAR_ES(Perfil.EXPLORAR, Idioma.ES, "CV_Explorar_ES.pdf"),
+    EXPLORAR_EN(Perfil.EXPLORAR, Idioma.EN, "CV_Explorar_EN.pdf");
 
     private final Perfil perfil;
     private final Idioma idioma;

@@ -313,7 +313,7 @@ class SchemaSqlTest {
             while (rs.next()) {
                 activas.append(rs.getString(1)).append(' ');
             }
-            assertThat(activas.toString().strip()).isEqualTo("DEV IT MOD_OPS");
+            assertThat(activas.toString().strip()).isEqualTo("DEV EXPLORAR IT MOD_OPS");
         }
         assertThatThrownBy(() -> sql("UPDATE categorias_config SET cv_es_default = 'CV_Dev_ES.pdf' WHERE codigo = 'IT'"))
                 .hasMessageContaining("chk_categorias_cv");
