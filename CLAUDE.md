@@ -26,7 +26,7 @@ Flujo estricto:
    - `CV_Dev_ES.pdf` / `CV_Dev_EN.pdf`
    - `CV_IT_ES.pdf` / `CV_IT_EN.pdf`
    - `CV_ModOps_ES.pdf` / `CV_ModOps_EN.pdf`
-   - `CV_CallCenter_ES.pdf` / `CV_CallCenter_EN.pdf` (pendientes: los creará Samuel; hasta entonces la categoría `CALL_CENTER` queda desactivada)
+   - `CV_CallCenter_ES.pdf` / `CV_CallCenter_EN.pdf` (pendientes: los creará Samuel). Una categoría puede estar activa aunque falte su CV: sus ofertas se buscan y puntúan, y el dashboard avisa "Falta el PDF" hasta que exista
 3. **Integridad de datos y cero sobrescritura:** NUNCA borrar ni modificar registros históricos existentes. Toda inserción debe ser idempotente (deduplicación por `url_oferta` o hash normalizado de `empresa + titulo + portal_origen`).
 4. **Infraestructura existente (PostgreSQL):** NO crear nuevos contenedores Docker de PostgreSQL ni alterar servicios ya en ejecución en el entorno/homelab. Conectarse únicamente mediante variables de entorno (`DATABASE_URL` / `PG*`) usando un esquema o base de datos dedicada dentro de la instancia existente.
 5. **Seguridad de credenciales de portales:** NUNCA almacenar contraseñas en texto plano en la base de datos, código o repositorios. La tabla `cuentas_portales` solo guarda: portal, usuario/email, método de acceso (`PASSWORD`, `GOOGLE_OAUTH`, `GITHUB_OAUTH`, `MAGIC_LINK`), URL de login, notas y referencia al gestor externo (ej. `"Bitwarden - InfoJobs"`).
@@ -108,7 +108,7 @@ Flujo estricto:
 - `cv_es_default` (VARCHAR NOT NULL)
 - `cv_en_default` (VARCHAR NOT NULL)
 - `actualizado_en` (TIMESTAMP NOT NULL DEFAULT NOW())
-- De inicio: `DEV`, `IT` y `MOD_OPS` activas; `CALL_CENTER` desactivada hasta que exista su CV.
+- De inicio: `DEV`, `IT` y `MOD_OPS` activas; `CALL_CENTER` desactivada. Se puede activar antes de tener su CV (activada el 2026-12-16).
 
 ## 4. Fórmula de Compatibilidad (100 puntos)
 - **Encaje de rol y tareas (30 pts):** coincidencia con Backend/Java, IT/Sistemas/QA o Moderación/OSINT sin tareas excluidas.

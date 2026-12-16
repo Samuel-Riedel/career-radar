@@ -129,10 +129,15 @@ class ApiConfiguracionTest extends PruebaApi {
         }
 
         @Test
-        void noSeActivaSinSusCvs() throws Exception {
+        void canBeTurnedOnBeforeItsCvsExistAndTheMissingPdfIsReported() throws Exception {
             patchJson("/api/categorias/CALL_CENTER", "{\"activa\": true}")
-                    .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.detail", containsString("CV_CallCenter_ES.pdf")));
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.activa").value(true));
+
+            postJson("/api/ofertas", oferta("https://x.com/cc", "Acme", "Teleoperador/a", "Atención telefónica", "Barcelona"))
+                    .andExpect(status().isCreated());
+            assertThat(jdbc.queryForObject("SELECT cv_archivo FROM ofertas", String.class)).isEqualTo("CV_CallCenter_ES.pdf");
+            getUrl("/api/cvs").andExpect(jsonPath("$[?(@.file == 'CV_CallCenter_ES.pdf')].available").value(false));
         }
 
         @Test
