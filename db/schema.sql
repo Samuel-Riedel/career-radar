@@ -351,6 +351,9 @@ INSERT INTO job_sources (kind, target, location) VALUES
     ('JOOBLE', 'tecnic informatic', 'Barcelona'),
     ('INFOJOBS', 'desenvolupador', 'barcelona'),
     ('INFOJOBS', 'tecnic informatic', 'barcelona'),
+    -- Call center / customer service (2026-12-16, category turned on before its CV exists).
+    ('JOOBLE', 'atencion al cliente', 'Barcelona'),
+    ('INFOJOBS', 'atencion al cliente', 'barcelona'),
     ('ASHBY', 'capchase', NULL),
     ('FEINA_ACTIVA', 'informat', 'Barcelona'),
     ('FEINA_ACTIVA', 'programador', 'Barcelona'),
@@ -360,7 +363,10 @@ INSERT INTO job_sources (kind, target, location) VALUES
     ('FEINA_ACTIVA', 'soporte', 'Barcelona'),
     ('FEINA_ACTIVA', 'sistemes', 'Barcelona'),
     ('FEINA_ACTIVA', 'web', 'Barcelona'),
-    ('FEINA_ACTIVA', 'qa', 'Barcelona')
+    ('FEINA_ACTIVA', 'qa', 'Barcelona'),
+    ('FEINA_ACTIVA', 'teleoperador', 'Barcelona'),
+    ('FEINA_ACTIVA', 'atencion cliente', 'Barcelona'),
+    ('FEINA_ACTIVA', 'atencio client', 'Barcelona')
 ON CONFLICT DO NOTHING;
 
 COMMIT;

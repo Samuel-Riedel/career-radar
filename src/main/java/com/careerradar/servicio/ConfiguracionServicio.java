@@ -1,16 +1,12 @@
 package com.careerradar.servicio;
 
 import java.net.URI;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
-import com.careerradar.cv.CvEstatico;
-import com.careerradar.cv.VerificadorCvs;
 import com.careerradar.dominio.Perfil;
 import com.careerradar.persistencia.Categoria;
 import com.careerradar.persistencia.CategoriaRepositorio;
@@ -23,14 +19,9 @@ public class ConfiguracionServicio {
 
     private final DominioBloqueadoRepositorio dominios;
     private final CategoriaRepositorio categorias;
-    private final Path carpetaCvs;
-    private final VerificadorCvs verificador = new VerificadorCvs();
-
-    public ConfiguracionServicio(DominioBloqueadoRepositorio dominios, CategoriaRepositorio categorias,
-            @Value("${career-radar.cvs.dir}") String carpetaCvs) {
+    public ConfiguracionServicio(DominioBloqueadoRepositorio dominios, CategoriaRepositorio categorias) {
         this.dominios = dominios;
         this.categorias = categorias;
-        this.carpetaCvs = Path.of(carpetaCvs);
     }
 
     // ------------------------------------------------------------- dominios
@@ -76,20 +67,11 @@ public class ConfiguracionServicio {
     }
 
     /**
-     * Activar una categoría exige que sus dos CVs estén en la carpeta de CVs:
-     * sin CV no se puede preparar ninguna candidatura.
+     * A category can be turned on before its CVs exist (2026-12-16, Samuel's decision): its offers are
+     * found and scored, the dashboard warns "Faltan CVs de categorías activas" and each offer shows
+     * "Falta el PDF". No application can be prepared until the PDF is added.
      */
     public Categoria cambiarCategoria(Perfil codigo, boolean activa) {
-        if (activa) {
-            List<String> faltan = verificador.verificar(carpetaCvs).cvsConProblema().stream()
-                    .filter(cv -> cv.perfil() == codigo)
-                    .map(CvEstatico::archivo)
-                    .toList();
-            if (!faltan.isEmpty()) {
-                throw new Conflicto("No se puede activar " + codigo + ": faltan o no son válidos " + String.join(", ", faltan)
-                        + " en " + carpetaCvs.toAbsolutePath().normalize());
-            }
-        }
         return categorias.cambiarActiva(codigo, activa).orElseThrow(() -> new NoEncontrado("No existe la categoría " + codigo));
     }
 }
