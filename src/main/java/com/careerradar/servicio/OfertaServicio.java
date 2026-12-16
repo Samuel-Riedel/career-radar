@@ -41,11 +41,18 @@ public class OfertaServicio {
 
     @Transactional
     public ResultadoRegistro registrar(OfertaEntrada entrada, OfertaRepositorio.DatosEnvio envio) {
+        return registrar(entrada, envio, null);
+    }
+
+    /** Same, with a category suggested by Samuel's sheet (see {@link AnalizadorOfertas.CategoryHint}). */
+    @Transactional
+    public ResultadoRegistro registrar(OfertaEntrada entrada, OfertaRepositorio.DatosEnvio envio,
+            AnalizadorOfertas.CategoryHint hint) {
         if (envio.cuentaPortalId() != null && !cuentas.existe(envio.cuentaPortalId())) {
             throw new PeticionInvalida("No existe la cuenta de portal " + envio.cuentaPortalId());
         }
 
-        ResultadoAnalisis analisis = analizador.analizar(entrada);
+        ResultadoAnalisis analisis = analizador.analizar(entrada, hint);
         if (analisis.excluida()) {
             return new ResultadoRegistro(ResultadoRegistro.Tipo.EXCLUIDA, null, null, null, null, analisis.motivosExclusion());
         }
@@ -60,7 +67,8 @@ public class OfertaServicio {
             // Otra petición la guardó entre la búsqueda y el INSERT.
             return duplicada(ofertas.buscarDuplicado(a.urlNormalizada(), a.hashDedup()).orElseThrow());
         }
-        historial.registrar(id.get(), null, a.estado(), "Alta automática con puntuación " + a.score());
+        historial.registrar(id.get(), null, a.estado(), (envio.fromSheet() ? "Importada de tu hoja" : "Alta automática")
+                + " con puntuación " + a.score());
         return new ResultadoRegistro(ResultadoRegistro.Tipo.CREADA, id.get(), a.estado().name(), a.score(),
                 a.esVentaEnFrio(), List.of());
     }

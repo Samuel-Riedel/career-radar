@@ -4,6 +4,7 @@ import { renderQueue } from './queue.js';
 import { renderAnalytics, renderRadar, renderFunnel, invalidateAnalytics } from './analytics.js';
 import { renderAccounts } from './accounts.js';
 import { renderSearch } from './search.js';
+import { renderSheet } from './sheet.js';
 import { renderSettings, renderUpcoming } from './settings.js';
 
 const renderers = {
@@ -12,6 +13,7 @@ const renderers = {
   radar: renderRadar,
   funnel: renderFunnel,
   search: renderSearch,
+  sheet: renderSheet,
   accounts: renderAccounts,
   settings: root => renderSettings(root, () => { invalidateAnalytics(); refreshCvWarning(); }),
   upcoming: renderUpcoming,

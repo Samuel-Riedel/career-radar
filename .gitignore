@@ -32,3 +32,6 @@ hs_err_pid*
 *.swp
 *.swo
 *~
+
+# Daily job sheets uploaded by Samuel (personal data, never to GitHub)
+hojas/

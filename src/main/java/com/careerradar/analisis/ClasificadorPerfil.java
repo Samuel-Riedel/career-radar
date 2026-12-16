@@ -46,7 +46,9 @@ public class ClasificadorPerfil {
                     "teleoperador", "teleoperadora", "call center", "callcenter", "contact center",
                     "atencion telefonica", "soporte telefonico", "atencion al cliente", "customer service",
                     "phone support", "customer support agent", "agente de atencion al cliente",
-                    "atencio telefonica", "atencio al client", "teleoperadors"));
+                    "atencio telefonica", "atencio al client", "teleoperadors"),
+            // EXPLORAR has no keywords: only Samuel's sheet puts an offer there.
+            Perfil.EXPLORAR, List.of());
 
     /** Atención telefónica / soporte por voz: si aparece (no negada), la categoría es CALL_CENTER. */
     static final List<String> FRASES_VOZ = List.of(
@@ -73,7 +75,8 @@ public class ClasificadorPerfil {
                     "community guidelines", "normas de la comunidad", "osint", "open source intelligence",
                     "investigacion", "investigations", "abuse", "fraude", "fraud", "trust and safety",
                     "contenido danino", "harmful content"),
-            Perfil.CALL_CENTER, FRASES_VOZ);
+            Perfil.CALL_CENTER, FRASES_VOZ,
+            Perfil.EXPLORAR, List.of());
 
     /** Puntos por perfil y frases que coincidieron, para explicar la decisión. */
     public record Resultado(Optional<Perfil> perfil, Map<Perfil, Integer> puntos, Map<Perfil, List<String>> coincidencias) {
@@ -81,6 +84,11 @@ public class ClasificadorPerfil {
         /** ¿El perfil elegido aparece en el título (señal fuerte)? */
         public boolean enTitulo() {
             return perfil.map(p -> coincidencias.get(p).stream().anyMatch(c -> c.startsWith("titulo:"))).orElse(false);
+        }
+
+        /** Same signals, but with the category given by whoever sent the offer (Samuel's sheet). */
+        public Resultado withCategory(Perfil category) {
+            return new Resultado(Optional.of(category), puntos, coincidencias);
         }
     }
 

@@ -35,4 +35,7 @@ export const api = {
   runSearch: () => request('POST', '/api/search/run'),
   categories: () => request('GET', '/api/categorias'),
   updateCategory: (code, body) => request('PATCH', `/api/categorias/${encodeURIComponent(code)}`, body),
+  sheetPreview: body => request('POST', '/api/sheet/preview', body),
+  sheetImport: body => request('POST', '/api/sheet/import', body),
+  sheetImports: () => request('GET', '/api/sheet/imports'),
 };

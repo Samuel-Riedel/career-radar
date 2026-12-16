@@ -65,8 +65,11 @@ public class OfertaControlador {
             @RequestParam(name = "nivel", required = false) List<Nivel> levels,
             @RequestParam(name = "modalidad", required = false) List<Modalidad> modalities,
             @RequestParam(name = "texto", required = false) @Size(max = 200) String text,
-            @RequestParam(name = "orden", defaultValue = "SCORE_DESC") FiltroCola.Sort sort) {
-        return servicio.cola(new FiltroCola(estados, perfil, ventasEnFrio, scoreMinimo, limite, levels, modalities, text, sort));
+            @RequestParam(name = "orden", defaultValue = "SCORE_DESC") FiltroCola.Sort sort,
+            // Offers from Samuel's daily sheet: INCLUDE, EXCLUDE (hide them) or ONLY.
+            @RequestParam(name = "hoja", defaultValue = "INCLUDE") FiltroCola.Sheet sheet) {
+        return servicio.cola(new FiltroCola(estados, perfil, ventasEnFrio, scoreMinimo, limite, levels, modalities, text, sort,
+                sheet));
     }
 
     @GetMapping("/{id}")

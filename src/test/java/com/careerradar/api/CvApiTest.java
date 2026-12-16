@@ -20,7 +20,7 @@ class CvApiTest extends PruebaApi {
         Files.writeString(Path.of(CARPETA_CVS, "CV_IT_ES.pdf"), "not a pdf");
         getUrl("/api/cvs")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(8)))
+                .andExpect(jsonPath("$", hasSize(10)))
                 .andExpect(jsonPath("$[?(@.file == 'CV_Dev_ES.pdf')].available").value(true))
                 .andExpect(jsonPath("$[?(@.file == 'CV_IT_ES.pdf')].problem").value("NO_ES_PDF"))
                 .andExpect(jsonPath("$[?(@.file == 'CV_Dev_EN.pdf')].problem").value("FALTA"));

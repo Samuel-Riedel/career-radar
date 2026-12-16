@@ -15,7 +15,7 @@ Construir un sistema modular que automatice el descubrimiento, filtrado, clasifi
 Flujo estricto:
 1. Descubrir / ingestar vacantes.
 2. Aplicar filtros de exclusión e inclusión.
-3. Clasificar categoría (`DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`; solo se procesan las activas), detectar idioma (`ES`, `EN`, `CA`) y asignar uno de los PDFs estáticos.
+3. Clasificar categoría (`DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`, `EXPLORAR`; solo se procesan las activas), detectar idioma (`ES`, `EN`, `CA`) y asignar uno de los PDFs estáticos.
 4. Calcular puntuación de compatibilidad (`0–100 %`) con desglose transparente.
 5. Guardar en base de datos sin sobrescribir históricos (`DETECTADA` o `LISTA_PARA_REVISAR` si ≥ 90 %).
 6. Mostrar en el Dashboard para revisión humana (`APLICADA`, `DESCARTADA`, `PRUEBA_TECNICA`, `ENTREVISTA`, `OFERTA`, `CONTRATADO`, `CADUCADA`).
@@ -26,7 +26,7 @@ Flujo estricto:
    - `CV_Dev_ES.pdf` / `CV_Dev_EN.pdf`
    - `CV_IT_ES.pdf` / `CV_IT_EN.pdf`
    - `CV_ModOps_ES.pdf` / `CV_ModOps_EN.pdf`
-   - `CV_CallCenter_ES.pdf` / `CV_CallCenter_EN.pdf` (pendientes: los creará Samuel). Una categoría puede estar activa aunque falte su CV: sus ofertas se buscan y puntúan, y el dashboard avisa "Falta el PDF" hasta que exista
+   - `CV_CallCenter_ES.pdf` / `CV_CallCenter_EN.pdf` y `CV_Explorar_ES.pdf` / `CV_Explorar_EN.pdf` (pendientes: los creará Samuel). Una categoría puede estar activa aunque falte su CV: sus ofertas se buscan y puntúan, y el dashboard avisa "Falta el PDF" hasta que exista
 3. **Integridad de datos y cero sobrescritura:** NUNCA borrar ni modificar registros históricos existentes. Toda inserción debe ser idempotente (deduplicación por `url_oferta` o hash normalizado de `empresa + titulo + portal_origen`).
 4. **Infraestructura existente (PostgreSQL):** NO crear nuevos contenedores Docker de PostgreSQL ni alterar servicios ya en ejecución en el entorno/homelab. Conectarse únicamente mediante variables de entorno (`DATABASE_URL` / `PG*`) usando un esquema o base de datos dedicada dentro de la instancia existente.
 5. **Seguridad de credenciales de portales:** NUNCA almacenar contraseñas en texto plano en la base de datos, código o repositorios. La tabla `cuentas_portales` solo guarda: portal, usuario/email, método de acceso (`PASSWORD`, `GOOGLE_OAUTH`, `GITHUB_OAUTH`, `MAGIC_LINK`), URL de login, notas y referencia al gestor externo (ej. `"Bitwarden - InfoJobs"`).
@@ -48,7 +48,7 @@ Flujo estricto:
 - `cuenta_portal_id` (INT FK -> `cuentas_portales.id`, nullable)
 - `empresa` (VARCHAR NOT NULL)
 - `titulo_puesto` (VARCHAR NOT NULL)
-- `perfil_asignado` (VARCHAR NOT NULL) — `DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`
+- `perfil_asignado` (VARCHAR NOT NULL) — `DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`, `EXPLORAR`
 - `idioma` (VARCHAR(5) NOT NULL) — `ES`, `EN`, `CA` (las ofertas en catalán usan el CV en español)
 - `cv_archivo` (VARCHAR NOT NULL) — nombre exacto del PDF que corresponde a perfil + idioma
 - `modalidad` (VARCHAR NOT NULL) — `BARCELONA_PRESENCIAL`, `BARCELONA_HIBRIDO`, `REMOTO_ESPANA`, `REMOTO_INTERNACIONAL`, `OTRA`
@@ -75,6 +75,7 @@ Flujo estricto:
 - `notas_usuario` (TEXT, nullable)
 - `es_venta_en_frio` (BOOLEAN NOT NULL DEFAULT FALSE) — marca filtrable, no excluye
 - `hash_dedup` (CHAR(32), generada) — md5 de `empresa|titulo|portal` normalizados, UNIQUE
+- `importada_de_hoja` (BOOLEAN NOT NULL DEFAULT FALSE) — vino de la hoja diaria de Samuel; el dashboard puede ocultarlas o mostrar solo estas
 
 ### Tabla `cuentas_portales`
 - `id` (SERIAL PK)
@@ -102,13 +103,18 @@ Flujo estricto:
 - `creado_en` / `actualizado_en` (TIMESTAMP NOT NULL DEFAULT NOW())
 
 ### Tabla `categorias_config`
-- `codigo` (VARCHAR PK) — `DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`
+- `codigo` (VARCHAR PK) — `DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`, `EXPLORAR`
 - `nombre_visible` (VARCHAR NOT NULL)
 - `activa` (BOOLEAN NOT NULL DEFAULT TRUE)
 - `cv_es_default` (VARCHAR NOT NULL)
 - `cv_en_default` (VARCHAR NOT NULL)
 - `actualizado_en` (TIMESTAMP NOT NULL DEFAULT NOW())
 - De inicio: `DEV`, `IT` y `MOD_OPS` activas; `CALL_CENTER` desactivada. Se puede activar antes de tener su CV (activada el 2026-12-16).
+- `EXPLORAR` ("Por descubrir", 2026-12-16): puestos alternativos que Samuel elige en su hoja diaria (sus categorías "Alternativos" y "Out of the Box"). Nunca se asigna por palabras clave; el encaje de rol puntúa neutro (15/30).
+
+### Tabla `importaciones_hoja` (2026-12-16)
+- Copia exacta de cada hoja diaria (CSV) que Samuel importa: `nombre_archivo`, `contenido`, contadores (`filas`, `nuevas`, `duplicadas`, `descartadas`, `estados_pasados`) e `importado_en`. Solo inserción: UPDATE, DELETE y TRUNCATE están bloqueados.
+- La importación pasa cada fila por los mismos filtros y puntuación; la vista previa no guarda nada. Los estados de la hoja (Aplicado, No Existe, Descartado, En proceso) solo se copian a ofertas que siguen pendientes de revisar. La columna de salario de la hoja no se usa (es un promedio calculado): el salario solo sale del texto.
 
 ## 4. Fórmula de Compatibilidad (100 puntos)
 - **Encaje de rol y tareas (30 pts):** coincidencia con Backend/Java, IT/Sistemas/QA o Moderación/OSINT sin tareas excluidas.

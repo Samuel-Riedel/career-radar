@@ -123,7 +123,7 @@ class ApiConfiguracionTest extends PruebaApi {
         @Test
         void listaInicialConCallCenterDesactivada() throws Exception {
             getUrl("/api/categorias")
-                    .andExpect(jsonPath("$", hasSize(4)))
+                    .andExpect(jsonPath("$", hasSize(5)))
                     .andExpect(jsonPath("$[?(@.codigo == 'CALL_CENTER')].activa").value(false))
                     .andExpect(jsonPath("$[?(@.codigo == 'DEV')].activa").value(true));
         }

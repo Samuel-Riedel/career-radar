@@ -22,7 +22,8 @@ public final class PerfilCandidato {
             Perfil.DEV, List.of(),
             Perfil.IT, List.of(),
             Perfil.MOD_OPS, List.of("OSINT", "Excel", "Google Sheets"),
-            Perfil.CALL_CENTER, List.of());
+            Perfil.CALL_CENTER, List.of(),
+            Perfil.EXPLORAR, List.of());
 
     static boolean domina(Perfil perfil, String tecnologia) {
         return STACK_COMUN.contains(tecnologia) || STACK_EXTRA.get(perfil).contains(tecnologia);

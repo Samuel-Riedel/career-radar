@@ -19,9 +19,16 @@ import com.careerradar.dominio.Perfil;
  * @param modalities    only offers with one of these work modes; null or empty = every mode
  * @param text          words that must all appear in the title, company or portal (case and accents ignored); null = no text filter
  * @param sort          order of the list; null = highest score first
+ * @param sheet         offers from Samuel's daily sheet: INCLUDE (default), EXCLUDE or ONLY; null = INCLUDE
  */
 public record FiltroCola(List<EstadoOferta> estados, Perfil perfil, VentasEnFrio ventasEnFrio, int scoreMinimo, int limite,
-        List<Nivel> levels, List<Modalidad> modalities, String text, Sort sort) {
+        List<Nivel> levels, List<Modalidad> modalities, String text, Sort sort, Sheet sheet) {
+
+    /** Without the sheet filter: offers from the sheet are shown. */
+    public FiltroCola(List<EstadoOferta> estados, Perfil perfil, VentasEnFrio ventasEnFrio, int scoreMinimo, int limite,
+            List<Nivel> levels, List<Modalidad> modalities, String text, Sort sort) {
+        this(estados, perfil, ventasEnFrio, scoreMinimo, limite, levels, modalities, text, sort, Sheet.INCLUDE);
+    }
 
     /** Shorter form used by older callers: no work-mode or text filter, best score first. */
     public FiltroCola(List<EstadoOferta> estados, Perfil perfil, VentasEnFrio ventasEnFrio, int scoreMinimo, int limite,
@@ -47,6 +54,11 @@ public record FiltroCola(List<EstadoOferta> estados, Perfil perfil, VentasEnFrio
         Sort(String orderBy) {
             this.orderBy = orderBy;
         }
+    }
+
+    /** Whether to show the offers imported from Samuel's daily sheet. */
+    public enum Sheet {
+        INCLUDE, EXCLUDE, ONLY
     }
 
     public enum VentasEnFrio {

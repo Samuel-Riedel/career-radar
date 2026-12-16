@@ -30,7 +30,13 @@ public class OfertaRepositorio {
     }
 
     /** Datos que no salen del análisis sino de quien registra la oferta. */
-    public record DatosEnvio(String canalEnvio, String urlAplicacion, Integer cuentaPortalId, LocalDate fechaPublicacion) {
+    public record DatosEnvio(String canalEnvio, String urlAplicacion, Integer cuentaPortalId, LocalDate fechaPublicacion,
+            boolean fromSheet) {
+
+        /** An offer that did not come from Samuel's sheet. */
+        public DatosEnvio(String canalEnvio, String urlAplicacion, Integer cuentaPortalId, LocalDate fechaPublicacion) {
+            this(canalEnvio, urlAplicacion, cuentaPortalId, fechaPublicacion, false);
+        }
     }
 
     /** id de una oferta ya guardada con la misma URL normalizada o el mismo hash. */
@@ -55,14 +61,14 @@ public class OfertaRepositorio {
                     nivel, horas_semanales, tipo_jornada, tipo_contrato,
                     salario_min, salario_max, salario_explicito, salario_periodo_origen,
                     tecnologias, score_compatibilidad, desglose_score, probabilidad_llamada,
-                    estado, fecha_publicacion, es_venta_en_frio)
+                    estado, fecha_publicacion, es_venta_en_frio, importada_de_hoja)
                 VALUES (
                     :url, :portal, :canal, :urlAplicacion, :cuenta,
                     :empresa, :titulo, :perfil, :idioma, :cv, :modalidad, :ubicacion,
                     :nivel, :horas, :jornada, :contrato,
                     :salarioMin, :salarioMax, :salarioExplicito, :periodo,
                     :tecnologias, :score, CAST(:desglose AS jsonb), :probabilidad,
-                    :estado, :fechaPublicacion, :ventaEnFrio)
+                    :estado, :fechaPublicacion, :ventaEnFrio, :fromSheet)
                 ON CONFLICT DO NOTHING
                 RETURNING id
                 """)
@@ -93,6 +99,7 @@ public class OfertaRepositorio {
                 .param("estado", a.estado().name())
                 .param("fechaPublicacion", envio.fechaPublicacion())
                 .param("ventaEnFrio", a.esVentaEnFrio())
+                .param("fromSheet", envio.fromSheet())
                 .query(Long.class)
                 .optional();
     }
@@ -103,7 +110,7 @@ public class OfertaRepositorio {
             o.salario_min, o.salario_max, o.salario_explicito, o.salario_periodo_origen, o.tecnologias,
             o.score_compatibilidad, o.probabilidad_llamada, o.canal_envio, o.url_aplicacion, o.borrador_presentacion,
             o.es_venta_en_frio, o.estado,
-            o.fecha_deteccion
+            o.fecha_deteccion, o.importada_de_hoja
             """;
 
     private static OfertaResumen resumen(ResultSet rs) throws SQLException {
@@ -116,7 +123,8 @@ public class OfertaRepositorio {
                 rs.getString("salario_periodo_origen"), Filas.textos(rs, "tecnologias"),
                 rs.getInt("score_compatibilidad"), rs.getString("probabilidad_llamada"), rs.getString("canal_envio"),
                 rs.getString("url_aplicacion"), rs.getString("borrador_presentacion"),
-                rs.getBoolean("es_venta_en_frio"), rs.getString("estado"), Filas.fechaHora(rs, "fecha_deteccion"));
+                rs.getBoolean("es_venta_en_frio"), rs.getString("estado"), Filas.fechaHora(rs, "fecha_deteccion"),
+                rs.getBoolean("importada_de_hoja"));
     }
 
     /** Letters with accents and their plain form, for the queue's text search (same length, letter by letter). */
@@ -157,6 +165,11 @@ public class OfertaRepositorio {
                 String plain = java.text.Normalizer.normalize(words[i], java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "");
                 p.put("word" + i, "%" + plain.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
             }
+        }
+        switch (f.sheet() == null ? FiltroCola.Sheet.INCLUDE : f.sheet()) {
+            case EXCLUDE -> sql.append(" AND NOT o.importada_de_hoja");
+            case ONLY -> sql.append(" AND o.importada_de_hoja");
+            case INCLUDE -> { }
         }
         switch (f.ventasEnFrio()) {
             case EXCLUIR -> sql.append(" AND NOT o.es_venta_en_frio");

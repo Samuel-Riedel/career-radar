@@ -44,7 +44,11 @@ public class CalculadoraCompatibilidad {
         int puntosPerfil = r.puntos().get(perfil);
         List<String> motivos = new ArrayList<>();
         int puntos;
-        if (r.enTitulo()) {
+        if (puntosPerfil == 0) {
+            // Only possible when Samuel's sheet chose the category (no keyword of it in the offer).
+            puntos = 15;
+            motivos.add("Categoría " + perfil + " indicada en tu hoja; el anuncio no tiene sus palabras clave: puntuación neutra");
+        } else if (r.enTitulo()) {
             puntos = 30;
             motivos.add("El título encaja con el perfil " + perfil);
         } else if (puntosPerfil >= 3) {

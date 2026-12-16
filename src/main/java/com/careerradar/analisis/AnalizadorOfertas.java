@@ -35,12 +35,28 @@ public class AnalizadorOfertas {
         this.categorias = categorias;
     }
 
+    /**
+     * A category suggested by whoever sends the offer (Samuel's daily sheet).
+     *
+     * @param category the suggested category
+     * @param forced   true: always use it; false: use it only when the keywords find no category
+     */
+    public record CategoryHint(Perfil category, boolean forced) {
+    }
+
     public ResultadoAnalisis analizar(OfertaEntrada entrada) {
+        return analizar(entrada, null);
+    }
+
+    public ResultadoAnalisis analizar(OfertaEntrada entrada, CategoryHint hint) {
         List<String> motivos = new ArrayList<>();
         FiltroExclusion.Resultado filtrado = filtro.evaluar(entrada);
         filtrado.motivos().forEach(m -> motivos.add(m.categoria() + ": " + m.detalle()));
 
         ClasificadorPerfil.Resultado clasificacion = clasificador.clasificar(entrada);
+        if (hint != null && (hint.forced() || clasificacion.perfil().isEmpty())) {
+            clasificacion = clasificacion.withCategory(hint.category());
+        }
         if (clasificacion.perfil().isEmpty()) {
             motivos.add("SIN_PERFIL: no encaja con ninguna categoría");
         } else if (!categorias.activas().contains(clasificacion.perfil().get())) {
