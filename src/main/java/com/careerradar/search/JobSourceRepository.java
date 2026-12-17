@@ -3,6 +3,7 @@ package com.careerradar.search;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -62,6 +63,20 @@ public class JobSourceRepository {
                 WHERE id = :id
                 """).param("status", status).param("message", message).param("found", found)
                 .param("created", created).param("id", id).update();
+    }
+
+    /** When any search source last ran (survives restarts, unlike the runner's in-memory status). */
+    public Optional<LocalDateTime> lastRunAt() {
+        return jdbc.sql("SELECT max(last_run_at) FROM job_sources").query(LocalDateTime.class).optional();
+    }
+
+    /** Offers added since the given moment: [all, from the daily sheet]. */
+    public int[] offersAddedSince(LocalDateTime since) {
+        return jdbc.sql("""
+                SELECT count(*), count(*) FILTER (WHERE importada_de_hoja)
+                FROM ofertas WHERE fecha_deteccion >= :since
+                """).param("since", since)
+                .query((rs, n) -> new int[] {rs.getInt(1), rs.getInt(2)}).single();
     }
 
     private static JobSource row(ResultSet rs, int n) throws SQLException {

@@ -6,6 +6,7 @@ import { renderAccounts } from './accounts.js';
 import { renderSearch } from './search.js';
 import { renderSheet } from './sheet.js';
 import { renderSettings, renderUpcoming } from './settings.js';
+import { startFreshness, refreshFreshness } from './freshness.js';
 
 const renderers = {
   queue: renderQueue,
@@ -27,6 +28,7 @@ function show(tab) {
   }
   if (tab === 'queue' || tab === 'analytics' || tab === 'radar' || tab === 'funnel') invalidateAnalytics();
   renderers[tab](document.getElementById(`tab-${tab}`));
+  refreshFreshness();
   history.replaceState(null, '', `#${tab}`);
 }
 
@@ -49,3 +51,4 @@ for (const button of document.querySelectorAll('.tabs button')) {
 const initial = location.hash.slice(1);
 show(renderers[initial] ? initial : 'queue');
 refreshCvWarning();
+startFreshness();

@@ -18,7 +18,7 @@ class DashboardTest extends PruebaApi {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(html).contains("<meta charset=\"utf-8\">", "Cola de revisión", "Próximas features");
         for (String file : new String[] {"/css/app.css", "/js/main.js", "/js/api.js", "/js/dom.js", "/js/labels.js",
-                "/js/charts.js", "/js/queue.js", "/js/analytics.js", "/js/accounts.js", "/js/settings.js", "/js/search.js"}) {
+                "/js/charts.js", "/js/queue.js", "/js/analytics.js", "/js/accounts.js", "/js/settings.js", "/js/search.js", "/js/sheet.js", "/js/freshness.js"}) {
             getUrl(file).andExpect(status().isOk());
         }
     }

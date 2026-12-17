@@ -173,6 +173,17 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   padding: .6rem 1rem; border-radius: 8px; box-shadow: var(--shadow); max-width: 90vw; }
 .toast.error { background: var(--critical); color: #fff; }
 
+/* "Last update" note, tucked in the bottom-right corner. */
+.freshness { position: fixed; right: .75rem; bottom: .75rem; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: .35rem;
+  font-size: .75rem; color: var(--text-secondary); }
+.freshness-summary { font: inherit; color: inherit; background: color-mix(in srgb, var(--surface-1) 85%, transparent); border: 1px solid var(--border);
+  border-radius: 999px; padding: .2rem .6rem; cursor: pointer; opacity: .75; }
+.freshness-summary:hover, .freshness-summary[aria-expanded="true"] { opacity: 1; }
+.freshness-summary strong { color: var(--text-primary); font-weight: 600; }
+body { padding-bottom: 2.5rem; } /* room for the corner note at the end of the page */
+.freshness-details { background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow);
+  padding: .5rem .75rem; line-height: 1.5; }
+
 @media (max-width: 640px) {
   main { padding: 1rem; }
   .offer { grid-template-columns: 1fr; }
