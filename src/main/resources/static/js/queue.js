@@ -28,10 +28,44 @@ function savedFilters() {
 }
 let cvStatus = new Map();
 
+// The last offer opened from the queue ("Abrir oferta" / "Ir a aplicar") stays marked, so it is easy to find
+// again when coming back to set its state. Only one at a time; remembered in this browser across reloads.
+const LAST_OPENED_KEY = 'career-radar.last-opened-offer';
+
+function lastOpenedId() {
+  try {
+    return Number(localStorage.getItem(LAST_OPENED_KEY)) || null;
+  } catch {
+    return null;
+  }
+}
+
+function markLastOpened(id) {
+  try { localStorage.setItem(LAST_OPENED_KEY, String(id)); } catch { /* private mode: only marked until reload */ }
+  document.querySelectorAll('.offer-last').forEach(card => card.classList.remove('offer-last'));
+  document.getElementById(`oferta-${id}`)?.classList.add('offer-last');
+  updateGoToLast();
+}
+
+/** Shows the "Ir a la última abierta" button only when that offer is in the current list. */
+function updateGoToLast() {
+  const button = document.getElementById('go-to-last');
+  if (!button) return;
+  const id = lastOpenedId();
+  const card = id ? document.getElementById(`oferta-${id}`) : null;
+  button.hidden = !card;
+  if (card) button.textContent = `↓ Ir a la última abierta (#${id})`;
+}
+
+function scrollToLastOpened() {
+  const id = lastOpenedId();
+  document.getElementById(`oferta-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
 export async function renderQueue(root) {
   clear(root);
   root.append(filterBar(root), el('div', { id: 'queue-list', className: 'stack' }, el('p', { className: 'muted', text: 'Cargando…' })));
-  await loadList(root.querySelector('#queue-list'));
+  await loadList(root.querySelector('#queue-list'), true);
 }
 
 function filterBar(root) {
@@ -87,7 +121,7 @@ function filterBar(root) {
     } } }));
 }
 
-async function loadList(list) {
+async function loadList(list, scrollToLast = false) {
   try {
     const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== ''));
     const [offers, cvs] = await Promise.all([api.queue(params), api.cvs()]);
@@ -99,8 +133,12 @@ async function loadList(list) {
     }
     const order = (SORTS.find(([value]) => value === filters.orden) ?? SORTS[0])[2];
     const more = offers.length >= Number(filters.limite) ? ` Se muestran las primeras ${filters.limite}: sube "Mostrar" para ver más.` : '';
-    list.append(el('p', { className: 'muted small', text: `${offers.length} oferta(s), ${order}.${more}` }));
+    list.append(el('div', { className: 'row' },
+      el('p', { className: 'muted small', text: `${offers.length} oferta(s), ${order}.${more}` }),
+      el('button', { className: 'btn', id: 'go-to-last', hidden: true, on: { click: scrollToLastOpened } })));
     offers.forEach(o => list.append(offerCard(o, () => loadList(list))));
+    updateGoToLast();
+    if (scrollToLast) scrollToLastOpened();
   } catch (e) {
     clear(list).append(el('div', { className: 'panel empty', text: `No se pudo cargar la cola: ${e.message}` }));
   }
@@ -136,7 +174,7 @@ function offerCard(o, reload) {
     score,
     el('span', { className: 'offer-id', text: `#${o.id}`, attrs: { title: `Oferta número ${o.id}` } }));
 
-  return el('article', { className: 'panel offer', attrs: { id: `oferta-${o.id}` } },
+  return el('article', { className: `panel offer${o.id === lastOpenedId() ? ' offer-last' : ''}`, attrs: { id: `oferta-${o.id}` } },
     side,
     el('div', {},
       el('div', { className: 'row' },
@@ -145,7 +183,8 @@ function offerCard(o, reload) {
         levelBadge(o.nivel),
         o.estado === 'LISTA_PARA_REVISAR' ? el('span', { className: 'badge badge-ready', text: '✓ Lista para revisar' }) : el('span', { className: 'badge', text: label(o.estado) }),
         o.esVentaEnFrio ? el('span', { className: 'badge badge-cold', text: '☎ Ventas en frío' }) : null,
-        o.importadaDeHoja ? el('span', { className: 'badge badge-sheet', text: '📄 Hoja', attrs: { title: 'Viene de tu hoja diaria' } }) : null),
+        o.importadaDeHoja ? el('span', { className: 'badge badge-sheet', text: '📄 Hoja', attrs: { title: 'Viene de tu hoja diaria' } }) : null,
+        el('span', { className: 'badge badge-last', text: '👁 Última abierta', attrs: { title: 'La última oferta que abriste desde aquí' } })),
       el('div', { className: 'muted', text: `${o.empresa} · ${o.portalOrigen}` }),
       el('dl', { className: 'facts' }, facts.map(([k, v]) => el('div', {}, el('dt', { text: k }), el('dd', { text: v })))),
       o.tecnologias?.length ? el('div', { className: 'row' }, o.tecnologias.map(t => el('span', { className: 'chip', text: t }))) : null,
@@ -189,8 +228,16 @@ function cvBlock(o, cvReady) {
       ? [el('a', { className: 'btn', text: 'Ver CV', attrs: { href: api.cvUrl(o.cvArchivo), target: '_blank', rel: 'noopener' } }),
         el('a', { className: 'btn', text: 'Descargar CV', attrs: { href: api.cvUrl(o.cvArchivo, true) } })]
       : el('span', { className: 'badge status-missing', text: `Falta el PDF en ${/_EN\.pdf$/.test(o.cvArchivo) ? 'inglés' : 'español'}` }),
-    externalLink(o.urlOferta, 'Abrir oferta'),
-    externalLink(o.urlAplicacion, 'Ir a aplicar'));
+    rememberOpen(externalLink(o.urlOferta, 'Abrir oferta'), o.id),
+    rememberOpen(externalLink(o.urlAplicacion, 'Ir a aplicar'), o.id));
+}
+
+/** Marks the card as the last one opened on click or middle-click of its link. */
+function rememberOpen(link, id) {
+  if (!link) return null;
+  link.addEventListener('click', () => markLastOpened(id));
+  link.addEventListener('auxclick', e => { if (e.button === 1) markLastOpened(id); });
+  return link;
 }
 
 function draftBlock(o) {

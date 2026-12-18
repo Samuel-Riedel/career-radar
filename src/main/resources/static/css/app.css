@@ -113,6 +113,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .badge-ready { border-color: var(--good); color: var(--good-text); }
 .badge-cold { border-color: var(--serious); }
 .badge-sheet { border-color: var(--accent, #2a78d6); }
+/* Last offer opened from the queue: thick amber border and its tag, so it is easy to find again. */
+.offer-last { border: 3px solid var(--warning); }
+.badge-last { display: none; border-color: var(--warning); background: color-mix(in srgb, var(--warning) 18%, var(--surface-1)); }
+.offer-last .badge-last { display: inline-flex; }
+.btn[hidden] { display: none; }
 /* Level badge: colour + icon + text (never colour alone). */
 .badge-level { --lvl: var(--muted-bar); border-color: var(--lvl); background: color-mix(in srgb, var(--lvl) 16%, var(--surface-1)); color: var(--text-primary); }
 .badge-level::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: var(--lvl); }
