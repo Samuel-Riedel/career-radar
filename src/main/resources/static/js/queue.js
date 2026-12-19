@@ -1,6 +1,6 @@
 // Review queue: filters, one card per offer, CV view/download, draft to copy and the state-change confirmation.
 import { api } from './api.js';
-import { el, clear, externalLink, toast, copyText, format } from './dom.js';
+import { el, clear, externalLink, toast, copyText, format, confirmDialog } from './dom.js';
 import { label, STATES, PROFILES } from './labels.js';
 
 const DEFAULT_FILTERS = {
@@ -295,7 +295,7 @@ function stateBlock(o, reload) {
   confirm.addEventListener('click', async () => {
     const next = select.value;
     const note = next === 'APLICADA' ? '\n\nEsto NO envía nada: solo registra que tú ya has aplicado.' : '';
-    if (!window.confirm(`¿Pasar "${o.tituloPuesto}" (${o.empresa}) de ${label(o.estado)} a ${label(next)}?${note}`)) return;
+    if (!await confirmDialog(`¿Pasar "${o.tituloPuesto}" (${o.empresa}) de ${label(o.estado)} a ${label(next)}?${note}`)) return;
     try {
       confirm.disabled = true;
       await api.changeState(o.id, {

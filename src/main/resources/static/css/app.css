@@ -178,6 +178,15 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   padding: .6rem 1rem; border-radius: 8px; box-shadow: var(--shadow); max-width: 90vw; }
 .toast.error { background: var(--critical); color: #fff; }
 
+/* Confirmation dialog, centered on the screen (replaces the browser's confirm()). */
+.confirm-dialog { position: fixed; inset: 0; margin: auto; width: min(28rem, 90vw); height: fit-content;
+  background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .25); padding: 0; }
+.confirm-body { padding: 1.25rem; }
+.confirm-dialog::backdrop { background: rgba(0, 0, 0, .45); }
+.confirm-message { margin: 0 0 1rem; white-space: pre-line; line-height: 1.5; }
+.confirm-buttons { display: flex; justify-content: flex-end; gap: .5rem; }
+
 /* "Last update" note, tucked in the bottom-right corner. */
 .freshness { position: fixed; right: .75rem; bottom: .75rem; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: .35rem;
   font-size: .75rem; color: var(--text-secondary); }

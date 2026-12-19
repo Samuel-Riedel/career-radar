@@ -32,6 +32,28 @@ export function externalLink(url, text, className = 'btn') {
   return el('a', { className, text, attrs: { href, target: '_blank', rel: 'noopener noreferrer' } });
 }
 
+/**
+ * Yes/no question in a dialog centered on the screen (the browser's own confirm() sits at the top in Edge).
+ * Resolves true on "Confirmar", false on "Cancelar", Escape or a click outside the box.
+ */
+export function confirmDialog(message, okText = 'Confirmar') {
+  return new Promise(resolve => {
+    const ok = el('button', { className: 'btn btn-primary', text: okText });
+    const cancel = el('button', { className: 'btn', text: 'Cancelar' });
+    const dialog = el('dialog', { className: 'confirm-dialog' }, el('div', { className: 'confirm-body' },
+      el('p', { className: 'confirm-message', text: message }),
+      el('div', { className: 'confirm-buttons' }, cancel, ok)));
+    let answer = false;
+    ok.addEventListener('click', () => { answer = true; dialog.close(); });
+    cancel.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
+    dialog.addEventListener('close', () => { dialog.remove(); resolve(answer); });
+    document.body.append(dialog);
+    dialog.showModal();
+    ok.focus();
+  });
+}
+
 let toastTimer;
 export function toast(message, isError = false) {
   const box = document.getElementById('toast');
