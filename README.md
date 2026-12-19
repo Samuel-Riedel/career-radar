@@ -11,7 +11,7 @@ Stack: Java 21, Spring Boot 4, plain JDBC + PostgreSQL, and a framework-free HTM
 ## Features
 
 - **Ingestion and filtering** – blocked domains (and their subdomains) are skipped; cold-sales roles are
-  flagged, not hidden. Categories (`DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`) can be switched on and off.
+  flagged, not hidden. Categories (`DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`, `BACK_OFFICE`) can be switched on and off.
 - **Classification** – category, language (ES/EN/CA; Catalan offers use the Spanish CV), work mode, level, contract, weekly hours, salary
   (monthly salaries annualised ×12, never estimated) and technologies.
 - **Daily sheet import** – upload a CSV of your own job sheet: preview first (nothing saved), then import through the same filters and score; a queue filter hides or shows those offers

@@ -23,6 +23,7 @@ public final class PerfilCandidato {
             Perfil.IT, List.of(),
             Perfil.MOD_OPS, List.of("OSINT", "Excel", "Google Sheets"),
             Perfil.CALL_CENTER, List.of(),
+            Perfil.BACK_OFFICE, List.of("Excel", "Jira", "Google Sheets"),
             Perfil.EXPLORAR, List.of());
 
     static boolean domina(Perfil perfil, String tecnologia) {

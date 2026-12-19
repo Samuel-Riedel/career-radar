@@ -9,7 +9,7 @@ import java.util.Optional;
 import com.careerradar.dominio.Perfil;
 
 /**
- * Asigna DEV, IT, MOD_OPS o CALL_CENTER según palabras clave. Una coincidencia en el
+ * Asigna DEV, IT, MOD_OPS, CALL_CENTER o BACK_OFFICE según palabras clave. Una coincidencia en el
  * título vale 3 puntos y en la descripción 1. Si no hay ninguna señal, no hay perfil
  * y la oferta se descarta.
  * <p>
@@ -36,17 +36,26 @@ public class ClasificadorPerfil {
                     "tecnic de sistemes", "tecnica de sistemes", "tecnic informatic", "tecnica informatica",
                     "tecnic it", "suport it", "suport tecnic", "suport informatic", "administrador de sistemes",
                     "administradora de sistemes", "tecnic de xarxes", "informatic"),
+            // MOD_OPS is OSINT / fraud / trust & safety investigations since 2026-12-19.
+            // Content moderation moved to BACK_OFFICE (Samuel's decision).
             Perfil.MOD_OPS, List.of(
-                    "moderador", "moderadora", "moderator", "moderacion", "content moderation", "trust and safety",
-                    "moderacio", "analista de continguts",
-                    "trust safety", "osint", "analista de contenido", "content analyst", "content reviewer",
-                    "revisor de contenido", "revisora de contenido", "fraud analyst", "analista de fraude",
-                    "community operations", "safety analyst", "integrity analyst"),
+                    "osint", "trust and safety", "trust safety", "fraud analyst", "analista de fraude",
+                    "fraud specialist", "especialista en fraude", "safety analyst", "integrity analyst",
+                    "threat intelligence", "intelligence analyst", "analista de inteligencia", "analista de frau"),
             Perfil.CALL_CENTER, List.of(
                     "teleoperador", "teleoperadora", "call center", "callcenter", "contact center",
                     "atencion telefonica", "soporte telefonico", "atencion al cliente", "customer service",
                     "phone support", "customer support agent", "agente de atencion al cliente",
                     "atencio telefonica", "atencio al client", "teleoperadors"),
+            Perfil.BACK_OFFICE, List.of(
+                    "back office", "backoffice", "administrativo", "administrativa", "auxiliar administrativo",
+                    "auxiliar administrativa", "data entry", "entrada de datos", "grabador de datos",
+                    "grabadora de datos", "gestor de datos", "gestora de datos", "administrative assistant",
+                    "office assistant", "administratiu", "auxiliar administratiu",
+                    // Content moderation belongs here since 2026-12-19.
+                    "moderador", "moderadora", "moderator", "moderacion", "content moderation", "moderacio",
+                    "analista de continguts", "analista de contenido", "content analyst", "content reviewer",
+                    "revisor de contenido", "revisora de contenido", "community operations"),
             // EXPLORAR has no keywords: only Samuel's sheet puts an offer there.
             Perfil.EXPLORAR, List.of());
 
@@ -71,11 +80,16 @@ public class ClasificadorPerfil {
                     "manual testing", "administracion de sistemas", "infraestructura", "infrastructure",
                     "sistemes", "xarxes", "incidencies", "suport a usuaris", "administracio de sistemes", "proves manuals"),
             Perfil.MOD_OPS, List.of(
-                    "moderacion", "moderation", "politicas de contenido", "content policies", "content policy",
-                    "community guidelines", "normas de la comunidad", "osint", "open source intelligence",
-                    "investigacion", "investigations", "abuse", "fraude", "fraud", "trust and safety",
-                    "contenido danino", "harmful content"),
+                    "osint", "open source intelligence", "fuentes abiertas", "investigacion", "investigations",
+                    "abuse", "fraude", "fraud", "trust and safety", "threat intelligence"),
             Perfil.CALL_CENTER, FRASES_VOZ,
+            Perfil.BACK_OFFICE, List.of(
+                    "back office", "backoffice", "tareas administrativas", "gestion administrativa",
+                    "introduccion de datos", "grabacion de datos", "entrada de datos", "data entry",
+                    "gestion documental", "facturacion", "control de calidad de datos", "administrative tasks",
+                    "tasques administratives", "gestio administrativa",
+                    "moderacion", "moderation", "politicas de contenido", "content policies", "content policy",
+                    "community guidelines", "normas de la comunidad", "contenido danino", "harmful content"),
             Perfil.EXPLORAR, List.of());
 
     /** Puntos por perfil y frases que coincidieron, para explicar la decisión. */
@@ -125,7 +139,7 @@ public class ClasificadorPerfil {
             return new Resultado(Optional.of(Perfil.CALL_CENTER), Map.copyOf(puntos), Map.copyOf(coincidencias));
         }
 
-        // Máximo; en empate gana el orden DEV > IT > MOD_OPS > CALL_CENTER (orden del enum).
+        // Máximo; en empate gana el orden DEV > IT > MOD_OPS > CALL_CENTER > BACK_OFFICE (orden del enum).
         Perfil mejor = null;
         for (Perfil p : Perfil.values()) {
             if (puntos.get(p) > 0 && (mejor == null || puntos.get(p) > puntos.get(mejor))) {

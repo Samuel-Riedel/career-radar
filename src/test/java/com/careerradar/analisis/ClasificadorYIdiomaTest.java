@@ -22,11 +22,15 @@ class ClasificadorYIdiomaTest {
             "Junior Software Engineer | Java microservices | DEV",
             "Técnico/a de Sistemas | Administración de sistemas Linux y redes | IT",
             "QA Tester Junior | Casos de prueba y pruebas manuales | IT",
-            "Moderador/a de contenido | Revisión según políticas de contenido | MOD_OPS",
+            "Moderador/a de contenido | Revisión según políticas de contenido | BACK_OFFICE",
+            "Fraud Specialist | Fraud investigations | MOD_OPS",
             "Trust & Safety Analyst | Investigations and harmful content | MOD_OPS",
             "Analista OSINT | Investigación en fuentes abiertas | MOD_OPS",
             "Teleoperador/a | Atención al cliente de una compañía eléctrica | CALL_CENTER",
-            "Customer Service Agent | Handling inbound calls from customers | CALL_CENTER"})
+            "Customer Service Agent | Handling inbound calls from customers | CALL_CENTER",
+            "Administrativo/a Back Office | Introducción de datos y gestión documental | BACK_OFFICE",
+            "Data Entry Clerk | Administrative tasks and data entry in Excel | BACK_OFFICE",
+            "Auxiliar administratiu | Tasques administratives i facturació | BACK_OFFICE"})
     void asignaElPerfil(String titulo, String descripcion, Perfil esperado) {
         assertThat(clasificador.clasificar(oferta(titulo, descripcion)).perfil()).contains(esperado);
     }
@@ -113,9 +117,10 @@ class ClasificadorYIdiomaTest {
             "IT, ES, CV_IT_ES.pdf", "IT, EN, CV_IT_EN.pdf",
             "MOD_OPS, ES, CV_ModOps_ES.pdf", "MOD_OPS, EN, CV_ModOps_EN.pdf",
             "CALL_CENTER, ES, CV_CallCenter_ES.pdf", "CALL_CENTER, EN, CV_CallCenter_EN.pdf",
+            "BACK_OFFICE, ES, CV_BackOffice_ES.pdf", "BACK_OFFICE, EN, CV_BackOffice_EN.pdf",
             // Catalan offers use the Spanish CV.
             "DEV, CA, CV_Dev_ES.pdf", "IT, CA, CV_IT_ES.pdf", "MOD_OPS, CA, CV_ModOps_ES.pdf",
-            "CALL_CENTER, CA, CV_CallCenter_ES.pdf"})
+            "CALL_CENTER, CA, CV_CallCenter_ES.pdf", "BACK_OFFICE, CA, CV_BackOffice_ES.pdf"})
     void cadaPerfilEIdiomaTieneSuCv(Perfil perfil, Idioma idioma, String archivo) {
         assertThat(CvEstatico.para(perfil, idioma).archivo()).isEqualTo(archivo);
     }

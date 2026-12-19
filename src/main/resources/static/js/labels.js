@@ -1,7 +1,7 @@
 // Spanish labels for the enum values the API returns (the UI is in Spanish).
 
 const LABELS = {
-  DEV: 'Desarrollo', IT: 'IT / Sistemas / QA', MOD_OPS: 'Moderación / OSINT', CALL_CENTER: 'Atención al cliente',
+  DEV: 'Desarrollo', IT: 'IT / Sistemas / QA', MOD_OPS: 'OSINT / Fraude', CALL_CENTER: 'Atención al cliente', BACK_OFFICE: 'Back office y moderación',
   EXPLORAR: 'Por descubrir',
   ES: 'Español', EN: 'Inglés', CA: 'Catalán',
   BARCELONA_PRESENCIAL: 'Barcelona presencial', BARCELONA_HIBRIDO: 'Barcelona híbrido',
@@ -28,7 +28,7 @@ export const label = key => LABELS[key] ?? key ?? '—';
 
 /** States the user can move an offer to (the system never moves it to APLICADA by itself). */
 export const STATES = ['DETECTADA', 'LISTA_PARA_REVISAR', 'APLICADA', 'PRUEBA_TECNICA', 'ENTREVISTA', 'OFERTA', 'CONTRATADO', 'DESCARTADA', 'CADUCADA'];
-export const PROFILES = ['DEV', 'IT', 'MOD_OPS', 'CALL_CENTER', 'EXPLORAR'];
+export const PROFILES = ['DEV', 'IT', 'MOD_OPS', 'CALL_CENTER', 'BACK_OFFICE', 'EXPLORAR'];
 export const SOURCE_KINDS = ['INFOJOBS', 'FEINA_ACTIVA', 'ADZUNA', 'JOOBLE', 'GETONBRD', 'GREENHOUSE', 'LEVER', 'ASHBY'];
 /** Sources whose API takes a place; the others are filtered to Barcelona / Spain / remote. */
 export const KINDS_WITH_LOCATION = ['ADZUNA', 'JOOBLE', 'INFOJOBS', 'FEINA_ACTIVA'];

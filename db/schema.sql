@@ -60,7 +60,7 @@ ON CONFLICT (dominio) DO NOTHING;
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS categorias_config (
     codigo          VARCHAR(20)   PRIMARY KEY
-        CONSTRAINT chk_categorias_codigo CHECK (codigo IN ('DEV', 'IT', 'MOD_OPS', 'CALL_CENTER', 'EXPLORAR')),
+        CONSTRAINT chk_categorias_codigo CHECK (codigo IN ('DEV', 'IT', 'MOD_OPS', 'CALL_CENTER', 'BACK_OFFICE', 'EXPLORAR')),
     nombre_visible  VARCHAR(100)  NOT NULL,
     activa          BOOLEAN       NOT NULL DEFAULT TRUE,
     cv_es_default   VARCHAR(50)   NOT NULL,
@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS categorias_config (
             ('IT',          'CV_IT_ES.pdf',         'CV_IT_EN.pdf'),
             ('MOD_OPS',     'CV_ModOps_ES.pdf',     'CV_ModOps_EN.pdf'),
             ('CALL_CENTER', 'CV_CallCenter_ES.pdf', 'CV_CallCenter_EN.pdf'),
+            ('BACK_OFFICE', 'CV_BackOffice_ES.pdf', 'CV_BackOffice_EN.pdf'),
             ('EXPLORAR',    'CV_Explorar_ES.pdf',   'CV_Explorar_EN.pdf')
         )
     )
@@ -82,7 +83,7 @@ CREATE TABLE IF NOT EXISTS categorias_config (
 INSERT INTO categorias_config (codigo, nombre_visible, activa, cv_es_default, cv_en_default) VALUES
     ('DEV',         'Desarrollo (Backend/Java)',               TRUE,  'CV_Dev_ES.pdf',        'CV_Dev_EN.pdf'),
     ('IT',          'IT / Sistemas / QA',                      TRUE,  'CV_IT_ES.pdf',         'CV_IT_EN.pdf'),
-    ('MOD_OPS',     'Moderación / OSINT',                      TRUE,  'CV_ModOps_ES.pdf',     'CV_ModOps_EN.pdf'),
+    ('MOD_OPS',     'OSINT / Fraude',                          TRUE,  'CV_ModOps_ES.pdf',     'CV_ModOps_EN.pdf'),
     ('CALL_CENTER', 'Atención al cliente / soporte telefónico', FALSE, 'CV_CallCenter_ES.pdf', 'CV_CallCenter_EN.pdf')
 ON CONFLICT (codigo) DO NOTHING;
 
@@ -102,7 +103,7 @@ CREATE TABLE IF NOT EXISTS ofertas (
     empresa                VARCHAR(255)  NOT NULL,
     titulo_puesto          VARCHAR(255)  NOT NULL,
     perfil_asignado        VARCHAR(20)   NOT NULL
-        CONSTRAINT chk_ofertas_perfil CHECK (perfil_asignado IN ('DEV', 'IT', 'MOD_OPS', 'CALL_CENTER', 'EXPLORAR')),
+        CONSTRAINT chk_ofertas_perfil CHECK (perfil_asignado IN ('DEV', 'IT', 'MOD_OPS', 'CALL_CENTER', 'BACK_OFFICE', 'EXPLORAR')),
     idioma                 VARCHAR(5)    NOT NULL
         CONSTRAINT chk_ofertas_idioma CHECK (idioma IN ('ES', 'EN', 'CA')),
     cv_archivo             VARCHAR(50)   NOT NULL,
@@ -179,6 +180,9 @@ CREATE TABLE IF NOT EXISTS ofertas (
             ('IT',          'CA', 'CV_IT_ES.pdf'),
             ('MOD_OPS',     'CA', 'CV_ModOps_ES.pdf'),
             ('CALL_CENTER', 'CA', 'CV_CallCenter_ES.pdf'),
+            ('BACK_OFFICE', 'ES', 'CV_BackOffice_ES.pdf'),
+            ('BACK_OFFICE', 'EN', 'CV_BackOffice_EN.pdf'),
+            ('BACK_OFFICE', 'CA', 'CV_BackOffice_ES.pdf'),
             ('EXPLORAR',    'ES', 'CV_Explorar_ES.pdf'),
             ('EXPLORAR',    'EN', 'CV_Explorar_EN.pdf'),
             ('EXPLORAR',    'CA', 'CV_Explorar_ES.pdf')
@@ -245,6 +249,9 @@ ALTER TABLE ofertas ADD CONSTRAINT chk_ofertas_cv_coherente CHECK (
         ('IT',          'CA', 'CV_IT_ES.pdf'),
         ('MOD_OPS',     'CA', 'CV_ModOps_ES.pdf'),
         ('CALL_CENTER', 'CA', 'CV_CallCenter_ES.pdf'),
+        ('BACK_OFFICE', 'ES', 'CV_BackOffice_ES.pdf'),
+        ('BACK_OFFICE', 'EN', 'CV_BackOffice_EN.pdf'),
+        ('BACK_OFFICE', 'CA', 'CV_BackOffice_ES.pdf'),
         ('EXPLORAR',    'ES', 'CV_Explorar_ES.pdf'),
         ('EXPLORAR',    'EN', 'CV_Explorar_EN.pdf'),
         ('EXPLORAR',    'CA', 'CV_Explorar_ES.pdf')
@@ -258,7 +265,7 @@ ALTER TABLE ofertas ADD CONSTRAINT chk_ofertas_cv_coherente CHECK (
 -- -----------------------------------------------------------------------------
 ALTER TABLE categorias_config DROP CONSTRAINT IF EXISTS chk_categorias_codigo;
 ALTER TABLE categorias_config ADD CONSTRAINT chk_categorias_codigo
-    CHECK (codigo IN ('DEV', 'IT', 'MOD_OPS', 'CALL_CENTER', 'EXPLORAR'));
+    CHECK (codigo IN ('DEV', 'IT', 'MOD_OPS', 'CALL_CENTER', 'BACK_OFFICE', 'EXPLORAR'));
 ALTER TABLE categorias_config DROP CONSTRAINT IF EXISTS chk_categorias_cv;
 ALTER TABLE categorias_config ADD CONSTRAINT chk_categorias_cv CHECK (
     (codigo, cv_es_default, cv_en_default) IN (
@@ -266,6 +273,7 @@ ALTER TABLE categorias_config ADD CONSTRAINT chk_categorias_cv CHECK (
         ('IT',          'CV_IT_ES.pdf',         'CV_IT_EN.pdf'),
         ('MOD_OPS',     'CV_ModOps_ES.pdf',     'CV_ModOps_EN.pdf'),
         ('CALL_CENTER', 'CV_CallCenter_ES.pdf', 'CV_CallCenter_EN.pdf'),
+        ('BACK_OFFICE', 'CV_BackOffice_ES.pdf', 'CV_BackOffice_EN.pdf'),
         ('EXPLORAR',    'CV_Explorar_ES.pdf',   'CV_Explorar_EN.pdf')
     )
 );
@@ -273,9 +281,20 @@ INSERT INTO categorias_config (codigo, nombre_visible, activa, cv_es_default, cv
     ('EXPLORAR', 'Por descubrir (puestos alternativos)', TRUE, 'CV_Explorar_ES.pdf', 'CV_Explorar_EN.pdf')
 ON CONFLICT (codigo) DO NOTHING;
 
+-- Category BACK_OFFICE (2026-12-19): administrative back office, data entry and content moderation.
+-- Content moderation left MOD_OPS, which is now OSINT / fraud only (Samuel's decision).
+-- Offers already saved keep their category (records are never changed); only the visible names change.
+INSERT INTO categorias_config (codigo, nombre_visible, activa, cv_es_default, cv_en_default) VALUES
+    ('BACK_OFFICE', 'Back office y moderación', TRUE, 'CV_BackOffice_ES.pdf', 'CV_BackOffice_EN.pdf')
+ON CONFLICT (codigo) DO NOTHING;
+UPDATE categorias_config SET nombre_visible = 'Back office y moderación', actualizado_en = NOW()
+    WHERE codigo = 'BACK_OFFICE' AND nombre_visible = 'Administrativo / Back office';
+UPDATE categorias_config SET nombre_visible = 'OSINT / Fraude', actualizado_en = NOW()
+    WHERE codigo = 'MOD_OPS' AND nombre_visible = 'Moderación / OSINT';
+
 ALTER TABLE ofertas DROP CONSTRAINT IF EXISTS chk_ofertas_perfil;
 ALTER TABLE ofertas ADD CONSTRAINT chk_ofertas_perfil
-    CHECK (perfil_asignado IN ('DEV', 'IT', 'MOD_OPS', 'CALL_CENTER', 'EXPLORAR'));
+    CHECK (perfil_asignado IN ('DEV', 'IT', 'MOD_OPS', 'CALL_CENTER', 'BACK_OFFICE', 'EXPLORAR'));
 
 -- Offers that came from Samuel's sheet, so the dashboard can hide or show them with one button.
 ALTER TABLE ofertas ADD COLUMN IF NOT EXISTS importada_de_hoja BOOLEAN NOT NULL DEFAULT FALSE;
@@ -428,7 +447,18 @@ INSERT INTO job_sources (kind, target, location) VALUES
     ('FEINA_ACTIVA', 'qa', 'Barcelona'),
     ('FEINA_ACTIVA', 'teleoperador', 'Barcelona'),
     ('FEINA_ACTIVA', 'atencion cliente', 'Barcelona'),
-    ('FEINA_ACTIVA', 'atencio client', 'Barcelona')
+    ('FEINA_ACTIVA', 'atencio client', 'Barcelona'),
+    -- Administrative back office (2026-12-19). Not on Adzuna, to keep its small free quota.
+    ('JOOBLE', 'administrativo back office', 'Barcelona'),
+    ('INFOJOBS', 'back office', 'barcelona'),
+    ('INFOJOBS', 'auxiliar administrativo', 'barcelona'),
+    ('FEINA_ACTIVA', 'administratiu', 'Barcelona'),
+    ('FEINA_ACTIVA', 'administrativo', 'Barcelona'),
+    ('FEINA_ACTIVA', 'back office', 'Barcelona'),
+    -- OSINT / fraud on its own (2026-12-19).
+    ('JOOBLE', 'analista osint', 'España'),
+    ('JOOBLE', 'analista de fraude', 'Barcelona'),
+    ('INFOJOBS', 'analista de fraude', 'barcelona')
 ON CONFLICT DO NOTHING;
 
 COMMIT;

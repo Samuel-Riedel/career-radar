@@ -15,7 +15,7 @@ Construir un sistema modular que automatice el descubrimiento, filtrado, clasifi
 Flujo estricto:
 1. Descubrir / ingestar vacantes.
 2. Aplicar filtros de exclusión e inclusión.
-3. Clasificar categoría (`DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`, `EXPLORAR`; solo se procesan las activas), detectar idioma (`ES`, `EN`, `CA`) y asignar uno de los PDFs estáticos.
+3. Clasificar categoría (`DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`, `BACK_OFFICE`, `EXPLORAR`; solo se procesan las activas), detectar idioma (`ES`, `EN`, `CA`) y asignar uno de los PDFs estáticos.
 4. Calcular puntuación de compatibilidad (`0–100 %`) con desglose transparente.
 5. Guardar en base de datos sin sobrescribir históricos (`DETECTADA` o `LISTA_PARA_REVISAR` si ≥ 90 %).
 6. Mostrar en el Dashboard para revisión humana (`APLICADA`, `DESCARTADA`, `PRUEBA_TECNICA`, `ENTREVISTA`, `OFERTA`, `CONTRATADO`, `CADUCADA`).
@@ -26,6 +26,7 @@ Flujo estricto:
    - `CV_Dev_ES.pdf` / `CV_Dev_EN.pdf`
    - `CV_IT_ES.pdf` / `CV_IT_EN.pdf`
    - `CV_ModOps_ES.pdf` / `CV_ModOps_EN.pdf`
+   - `CV_BackOffice_ES.pdf` / `CV_BackOffice_EN.pdf` (los dos existen desde el 2026-12-19; sirven para back office y moderación)
    - `CV_CallCenter_ES.pdf` / `CV_CallCenter_EN.pdf` y `CV_Explorar_ES.pdf` / `CV_Explorar_EN.pdf` (pendientes: los creará Samuel). Una categoría puede estar activa aunque falte su CV: sus ofertas se buscan y puntúan, y el dashboard avisa "Falta el PDF" hasta que exista
 3. **Integridad de datos y cero sobrescritura:** NUNCA borrar ni modificar registros históricos existentes. Toda inserción debe ser idempotente (deduplicación por `url_oferta` o hash normalizado de `empresa + titulo + portal_origen`).
 4. **Infraestructura existente (PostgreSQL):** NO crear nuevos contenedores Docker de PostgreSQL ni alterar servicios ya en ejecución en el entorno/homelab. Conectarse únicamente mediante variables de entorno (`DATABASE_URL` / `PG*`) usando un esquema o base de datos dedicada dentro de la instancia existente.
@@ -33,7 +34,7 @@ Flujo estricto:
 6. **Filtros configurables por categorías y exclusiones fijas:**
    - **Excluir siempre (regla fija):** solo los portales/dominios de la lista negra, incluidos sus subdominios. La lista vive en la tabla `dominios_bloqueados` (de inicio `jobleads.com` y `trabajo.org`, que cubre `es.trabajo.org`) y se edita o activa/desactiva desde la aplicación, sin tocar código.
    - **Ventas en frío** (`cold calling`, puerta a puerta, televenta): NO se excluyen. Se guardan con `es_venta_en_frio = true` para poder filtrarlas o mostrarlas desde el dashboard.
-   - **Categorías activables desde el sistema/dashboard:** `DEV`, `IT`, `MOD_OPS` y `CALL_CENTER` (atención al cliente / soporte telefónico entrante o mixto, excluyendo ventas en frío). Si un anuncio pide atención telefónica, aunque sea mixta, su categoría es `CALL_CENTER`. El motor de búsqueda y la cola de revisión solo procesan o muestran las categorías marcadas como `activa = true` en `categorias_config`.
+   - **Categorías activables desde el sistema/dashboard:** `DEV`, `IT`, `MOD_OPS`, `CALL_CENTER` (atención al cliente / soporte telefónico entrante o mixto, excluyendo ventas en frío) y `BACK_OFFICE` (administrativo / back office / entrada de datos / moderación de contenido). `MOD_OPS` es solo OSINT / fraude / investigaciones de trust & safety (nombre visible "OSINT / Fraude") y sigue usando `CV_ModOps_*`. Si un anuncio pide atención telefónica, aunque sea mixta, su categoría es `CALL_CENTER`. El motor de búsqueda y la cola de revisión solo procesan o muestran las categorías marcadas como `activa = true` en `categorias_config`.
    - **Ubicación prioritaria:** presencial/híbrida en Barcelona o 100 % remoto en España. El remoto desde otros países (LATAM, EE. UU., Alemania…) no se descarta: es `REMOTO_INTERNACIONAL`.
 7. **Cero datos inventados:** Si una oferta no especifica salario, horas semanales, tipo de contrato o nivel, guardar `NULL` o `'NO_ESPECIFICADO'`. Nunca estimar ni fabricar cifras como si fueran reales.
 8. **Stack preferido:** Priorizar Java (Spring Boot / Maven) y SQL (PostgreSQL) en backend, y HTML/CSS/JS limpio (o plantilla ligera) para el dashboard. Evitar introducir dependencias innecesarias.
@@ -48,7 +49,7 @@ Flujo estricto:
 - `cuenta_portal_id` (INT FK -> `cuentas_portales.id`, nullable)
 - `empresa` (VARCHAR NOT NULL)
 - `titulo_puesto` (VARCHAR NOT NULL)
-- `perfil_asignado` (VARCHAR NOT NULL) — `DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`, `EXPLORAR`
+- `perfil_asignado` (VARCHAR NOT NULL) — `DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`, `BACK_OFFICE`, `EXPLORAR`
 - `idioma` (VARCHAR(5) NOT NULL) — `ES`, `EN`, `CA` (las ofertas en catalán usan el CV en español)
 - `cv_archivo` (VARCHAR NOT NULL) — nombre exacto del PDF que corresponde a perfil + idioma
 - `modalidad` (VARCHAR NOT NULL) — `BARCELONA_PRESENCIAL`, `BARCELONA_HIBRIDO`, `REMOTO_ESPANA`, `REMOTO_INTERNACIONAL`, `OTRA`
@@ -103,13 +104,15 @@ Flujo estricto:
 - `creado_en` / `actualizado_en` (TIMESTAMP NOT NULL DEFAULT NOW())
 
 ### Tabla `categorias_config`
-- `codigo` (VARCHAR PK) — `DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`, `EXPLORAR`
+- `codigo` (VARCHAR PK) — `DEV`, `IT`, `MOD_OPS`, `CALL_CENTER`, `BACK_OFFICE`, `EXPLORAR`
 - `nombre_visible` (VARCHAR NOT NULL)
 - `activa` (BOOLEAN NOT NULL DEFAULT TRUE)
 - `cv_es_default` (VARCHAR NOT NULL)
 - `cv_en_default` (VARCHAR NOT NULL)
 - `actualizado_en` (TIMESTAMP NOT NULL DEFAULT NOW())
 - De inicio: `DEV`, `IT` y `MOD_OPS` activas; `CALL_CENTER` desactivada. Se puede activar antes de tener su CV (activada el 2026-12-16).
+- `BACK_OFFICE` ("Back office y moderación", 2026-12-19): activa desde el principio; incluye la moderación de contenido, que salió de `MOD_OPS`. Excel, Jira y Google Sheets cuentan como herramientas conocidas.
+- `MOD_OPS` ("OSINT / Fraude" desde el 2026-12-19): solo OSINT, fraude e investigaciones. Las ofertas de moderación guardadas antes siguen como `MOD_OPS` (no se modifican registros).
 - `EXPLORAR` ("Por descubrir", 2026-12-16): puestos alternativos que Samuel elige en su hoja diaria (sus categorías "Alternativos" y "Out of the Box"). Nunca se asigna por palabras clave; el encaje de rol puntúa neutro (15/30).
 
 ### Tabla `importaciones_hoja` (2026-12-16)
@@ -117,7 +120,7 @@ Flujo estricto:
 - La importación pasa cada fila por los mismos filtros y puntuación; la vista previa no guarda nada. Los estados de la hoja (Aplicado, No Existe, Descartado, En proceso) solo se copian a ofertas que siguen pendientes de revisar. La columna de salario de la hoja no se usa (es un promedio calculado): el salario solo sale del texto.
 
 ## 4. Fórmula de Compatibilidad (100 puntos)
-- **Encaje de rol y tareas (30 pts):** coincidencia con Backend/Java, IT/Sistemas/QA o Moderación/OSINT sin tareas excluidas.
+- **Encaje de rol y tareas (30 pts):** coincidencia con Backend/Java, IT/Sistemas/QA, OSINT/Fraude o Back office y moderación sin tareas excluidas.
 - **Tecnologías y herramientas (25 pts):** coincidencia con stack real (Java, SQL, PostgreSQL, Linux, Docker, Git, Maven, Python, herramientas de moderación/análisis).
 - **Nivel y experiencia (15 pts):** Junior / sin experiencia previa / 0–2 años.
 - **Contrato, jornada y salario (15 pts):** indefinido/formativo, jornada completa (37.5–40h) y salario acorde o condiciones transparentes. El salario de referencia es **orientativo**, no un bloqueo: un salario menor o no publicado resta poco, y menos en puestos junior/entry-level. Los salarios mensuales se anualizan ×12 y se indica en el desglose.

@@ -255,7 +255,11 @@ public class SheetImportService {
         if (category.startsWith("call center") || category.startsWith("atencion al cliente")) {
             return new CategoryHint(Perfil.CALL_CENTER, false);
         }
-        if (category.startsWith("moderacion") || category.startsWith("mod ops")) {
+        if (category.startsWith("back office") || category.startsWith("backoffice")
+                || category.startsWith("administrativ") || category.startsWith("moderacion")) {
+            return new CategoryHint(Perfil.BACK_OFFICE, false);
+        }
+        if (category.startsWith("osint") || category.startsWith("fraude") || category.startsWith("mod ops")) {
             return new CategoryHint(Perfil.MOD_OPS, false);
         }
         return null;

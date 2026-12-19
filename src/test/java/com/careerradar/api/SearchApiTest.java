@@ -57,7 +57,7 @@ class SearchApiTest extends PruebaApi {
 
     @Test
     void seededSourcesExistButTestsNeverCallThem() throws Exception {
-        getUrl("/api/search/sources").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(43)));
+        getUrl("/api/search/sources").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(52)));
     }
 
     @Test
@@ -87,7 +87,7 @@ class SearchApiTest extends PruebaApi {
         assertThat(adzuna.get("salario_min")).isNull();
 
         assertThat(jdbc.queryForObject("SELECT perfil_asignado FROM ofertas WHERE portal_origen = 'Lever'", String.class)).isEqualTo("IT");
-        assertThat(jdbc.queryForObject("SELECT perfil_asignado FROM ofertas WHERE portal_origen = 'Jooble'", String.class)).isEqualTo("MOD_OPS");
+        assertThat(jdbc.queryForObject("SELECT perfil_asignado FROM ofertas WHERE portal_origen = 'Jooble'", String.class)).isEqualTo("BACK_OFFICE");
 
         assertThat(jdbc.queryForList("SELECT last_status FROM job_sources WHERE active", String.class)).containsOnly("OK");
         assertThat(FakeJobApis.INSTANCE.requests).allMatch(r -> r.contains("UA=career-radar/"));
