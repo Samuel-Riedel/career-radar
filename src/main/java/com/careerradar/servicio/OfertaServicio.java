@@ -98,8 +98,8 @@ public class OfertaServicio {
             throw new Conflicto("LISTA_PARA_REVISAR requiere puntuación >= " + CalculadoraCompatibilidad.UMBRAL_REVISION
                     + " (esta tiene " + actual.score() + ")");
         }
-        if (motivoDescarte != null && nuevo != EstadoOferta.DESCARTADA) {
-            throw new PeticionInvalida("motivoDescarte solo se usa al pasar a DESCARTADA");
+        if (motivoDescarte != null && nuevo != EstadoOferta.DESCARTADA && nuevo != EstadoOferta.RECHAZADA) {
+            throw new PeticionInvalida("motivoDescarte solo se usa al pasar a DESCARTADA o RECHAZADA");
         }
         ofertas.cambiarEstado(id, nuevo, motivoDescarte);
         historial.registrar(id, actual.estado(), nuevo, comentario);

@@ -144,7 +144,7 @@ CREATE TABLE IF NOT EXISTS ofertas (
     estado                 VARCHAR(25)   NOT NULL DEFAULT 'DETECTADA'
         CONSTRAINT chk_ofertas_estado
         CHECK (estado IN ('DETECTADA', 'LISTA_PARA_REVISAR', 'APLICADA', 'PRUEBA_TECNICA',
-                          'ENTREVISTA', 'OFERTA', 'CONTRATADO', 'DESCARTADA', 'CADUCADA')),
+                          'ENTREVISTA', 'OFERTA', 'CONTRATADO', 'DESCARTADA', 'RECHAZADA', 'CADUCADA')),
     motivo_descarte        TEXT,
     fecha_publicacion      DATE,
     fecha_deteccion        TIMESTAMP     NOT NULL DEFAULT NOW(),
@@ -221,7 +221,7 @@ CREATE TABLE IF NOT EXISTS historial_estados (
     estado_nuevo     VARCHAR(25)  NOT NULL
         CONSTRAINT chk_historial_estado_nuevo
         CHECK (estado_nuevo IN ('DETECTADA', 'LISTA_PARA_REVISAR', 'APLICADA', 'PRUEBA_TECNICA',
-                                'ENTREVISTA', 'OFERTA', 'CONTRATADO', 'DESCARTADA', 'CADUCADA')),
+                                'ENTREVISTA', 'OFERTA', 'CONTRATADO', 'DESCARTADA', 'RECHAZADA', 'CADUCADA')),
     cambiado_en      TIMESTAMP    NOT NULL DEFAULT NOW(),
     comentario       TEXT
 );
@@ -316,16 +316,17 @@ CREATE TABLE IF NOT EXISTS importaciones_hoja (
 
 -- -----------------------------------------------------------------------------
 -- Estado CADUCADA (2026-12-15): la oferta o su página ya no existen.
+-- Estado RECHAZADA (2026-12-19): the company turned Samuel down (DESCARTADA = he dropped it himself).
 -- En bases creadas antes, amplía los CHECK de estado (idempotente; no toca filas).
 -- -----------------------------------------------------------------------------
 ALTER TABLE ofertas DROP CONSTRAINT IF EXISTS chk_ofertas_estado;
 ALTER TABLE ofertas ADD CONSTRAINT chk_ofertas_estado
     CHECK (estado IN ('DETECTADA', 'LISTA_PARA_REVISAR', 'APLICADA', 'PRUEBA_TECNICA',
-                      'ENTREVISTA', 'OFERTA', 'CONTRATADO', 'DESCARTADA', 'CADUCADA'));
+                      'ENTREVISTA', 'OFERTA', 'CONTRATADO', 'DESCARTADA', 'RECHAZADA', 'CADUCADA'));
 ALTER TABLE historial_estados DROP CONSTRAINT IF EXISTS chk_historial_estado_nuevo;
 ALTER TABLE historial_estados ADD CONSTRAINT chk_historial_estado_nuevo
     CHECK (estado_nuevo IN ('DETECTADA', 'LISTA_PARA_REVISAR', 'APLICADA', 'PRUEBA_TECNICA',
-                            'ENTREVISTA', 'OFERTA', 'CONTRATADO', 'DESCARTADA', 'CADUCADA'));
+                            'ENTREVISTA', 'OFERTA', 'CONTRATADO', 'DESCARTADA', 'RECHAZADA', 'CADUCADA'));
 
 -- -----------------------------------------------------------------------------
 -- Regla 3 (cero borrado): la base de datos rechaza DELETE en ofertas e

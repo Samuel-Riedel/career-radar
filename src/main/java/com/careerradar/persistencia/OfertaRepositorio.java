@@ -207,7 +207,7 @@ public class OfertaRepositorio {
 
     /**
      * Cambia el estado. Al pasar a APLICADA guarda la fecha (solo la primera vez);
-     * al pasar a DESCARTADA guarda el motivo si se da.
+     * al pasar a DESCARTADA o RECHAZADA guarda el motivo si se da.
      */
     public void cambiarEstado(long id, EstadoOferta nuevo, String motivoDescarte) {
         jdbc.sql("""
@@ -215,7 +215,7 @@ public class OfertaRepositorio {
                     estado = :estado,
                     fecha_aplicacion = CASE WHEN :estado = 'APLICADA' THEN COALESCE(fecha_aplicacion, NOW())
                                             ELSE fecha_aplicacion END,
-                    motivo_descarte = CASE WHEN :estado = 'DESCARTADA' THEN COALESCE(:motivo, motivo_descarte)
+                    motivo_descarte = CASE WHEN :estado IN ('DESCARTADA', 'RECHAZADA') THEN COALESCE(:motivo, motivo_descarte)
                                            ELSE motivo_descarte END
                 WHERE id = :id
                 """)

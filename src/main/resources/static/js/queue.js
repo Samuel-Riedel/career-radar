@@ -88,7 +88,8 @@ function filterBar(root) {
       ['LISTA_PARA_REVISAR', 'Solo listas (≥ 90)'],
       ['APLICADA,PRUEBA_TECNICA,ENTREVISTA,OFERTA', 'En proceso'],
       ['CONTRATADO', 'Contratado'],
-      ['DESCARTADA', 'Descartadas'],
+      ['DESCARTADA', 'Descartadas por mí'],
+      ['RECHAZADA', 'Rechazadas por la empresa'],
       ['CADUCADA', 'Ya no existen'],
     ], 'Estado'),
     select('perfil', [['', 'Todas'], ...PROFILES.map(p => [p, label(p)])], 'Categoría'),
@@ -290,7 +291,8 @@ function stateBlock(o, reload) {
   const confirm = el('button', { className: 'btn btn-primary', text: 'Confirmar', disabled: true });
   select.addEventListener('change', () => {
     confirm.disabled = !select.value;
-    reason.hidden = select.value !== 'DESCARTADA';
+    reason.hidden = !['DESCARTADA', 'RECHAZADA'].includes(select.value);
+    reason.placeholder = select.value === 'RECHAZADA' ? 'Motivo (ej.: tras la entrevista)' : 'Motivo del descarte';
   });
   confirm.addEventListener('click', async () => {
     const next = select.value;
@@ -301,7 +303,7 @@ function stateBlock(o, reload) {
       await api.changeState(o.id, {
         estado: next,
         comentario: comment.value.trim() || null,
-        motivoDescarte: next === 'DESCARTADA' ? (reason.value.trim() || null) : null,
+        motivoDescarte: ['DESCARTADA', 'RECHAZADA'].includes(next) ? (reason.value.trim() || null) : null,
       });
       toast(`Estado cambiado a ${label(next)}`);
       reload();

@@ -271,6 +271,7 @@ public class SheetImportService {
             case "aplicado", "aplicada" -> EstadoOferta.APLICADA;
             case "no existe", "caducada", "caducado" -> EstadoOferta.CADUCADA;
             case "descartado", "descartada" -> EstadoOferta.DESCARTADA;
+            case "rechazado", "rechazada" -> EstadoOferta.RECHAZADA;
             case "en proceso", "entrevista" -> EstadoOferta.ENTREVISTA;
             case "prueba tecnica" -> EstadoOferta.PRUEBA_TECNICA;
             case "oferta" -> EstadoOferta.OFERTA;

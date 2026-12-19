@@ -305,10 +305,23 @@ class ApiOfertasTest extends PruebaApi {
         }
 
         @Test
+        void theCompanyTurningSamuelDownIsRechazadaWithItsReason() throws Exception {
+            long id = crear(ofertaIdeal("https://x.com/rechazo"));
+            patchJson("/api/ofertas/" + id + "/estado", "{\"estado\": \"APLICADA\"}").andExpect(status().isOk());
+            patchJson("/api/ofertas/" + id + "/estado", "{\"estado\": \"ENTREVISTA\"}").andExpect(status().isOk());
+            patchJson("/api/ofertas/" + id + "/estado", "{\"estado\": \"RECHAZADA\", \"motivoDescarte\": \"Tras la entrevista\"}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.resumen.estado").value("RECHAZADA"))
+                    .andExpect(jsonPath("$.motivoDescarte").value("Tras la entrevista"))
+                    .andExpect(jsonPath("$.historial[3].estadoAnterior").value("ENTREVISTA"))
+                    .andExpect(jsonPath("$.historial[3].estadoNuevo").value("RECHAZADA"));
+        }
+
+        @Test
         void anOfferThatNoLongerExistsIsMarkedCaducada() throws Exception {
             long id = crear(ofertaIdeal("https://x.com/1"));
             patchJson("/api/ofertas/" + id + "/estado", "{\"estado\": \"APLICADA\"}").andExpect(status().isOk());
-            // The discard reason belongs to DESCARTADA only.
+            // The discard reason belongs to DESCARTADA and RECHAZADA only.
             patchJson("/api/ofertas/" + id + "/estado", "{\"estado\": \"CADUCADA\", \"motivoDescarte\": \"x\"}")
                     .andExpect(status().isBadRequest());
             patchJson("/api/ofertas/" + id + "/estado", "{\"estado\": \"CADUCADA\", \"comentario\": \"La página da 404\"}")
