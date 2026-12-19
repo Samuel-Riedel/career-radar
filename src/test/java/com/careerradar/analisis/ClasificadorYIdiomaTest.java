@@ -30,7 +30,10 @@ class ClasificadorYIdiomaTest {
             "Customer Service Agent | Handling inbound calls from customers | CALL_CENTER",
             "Administrativo/a Back Office | Introducción de datos y gestión documental | BACK_OFFICE",
             "Data Entry Clerk | Administrative tasks and data entry in Excel | BACK_OFFICE",
-            "Auxiliar administratiu | Tasques administratives i facturació | BACK_OFFICE"})
+            "Auxiliar administratiu | Tasques administratives i facturació | BACK_OFFICE",
+            "Técnico/a de gestión de datos | Calidad de datos y verificación de datos | BACK_OFFICE",
+            "Data Annotator | Data labeling for AI models | BACK_OFFICE",
+            "Tramitador/a de siniestros | Gestión de expedientes | BACK_OFFICE"})
     void asignaElPerfil(String titulo, String descripcion, Perfil esperado) {
         assertThat(clasificador.clasificar(oferta(titulo, descripcion)).perfil()).contains(esperado);
     }

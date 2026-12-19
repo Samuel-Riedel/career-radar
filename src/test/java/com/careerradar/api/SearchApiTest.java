@@ -57,7 +57,7 @@ class SearchApiTest extends PruebaApi {
 
     @Test
     void seededSourcesExistButTestsNeverCallThem() throws Exception {
-        getUrl("/api/search/sources").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(52)));
+        getUrl("/api/search/sources").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(63)));
     }
 
     @Test

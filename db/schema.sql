@@ -458,7 +458,19 @@ INSERT INTO job_sources (kind, target, location) VALUES
     -- OSINT / fraud on its own (2026-12-19).
     ('JOOBLE', 'analista osint', 'España'),
     ('JOOBLE', 'analista de fraude', 'Barcelona'),
-    ('INFOJOBS', 'analista de fraude', 'barcelona')
+    ('INFOJOBS', 'analista de fraude', 'barcelona'),
+    -- Titles from the back office CV and jobs that fit it (2026-12-19).
+    ('JOOBLE', 'gestion de datos', 'Barcelona'),
+    ('JOOBLE', 'data entry', 'Barcelona'),
+    ('JOOBLE', 'calidad de datos', 'Barcelona'),
+    ('JOOBLE', 'back office ingles', 'Barcelona'),
+    ('JOOBLE', 'administrativo ingles', 'Barcelona'),
+    ('JOOBLE', 'tramitador', 'Barcelona'),
+    ('JOOBLE', 'content moderator', 'España'),
+    ('JOOBLE', 'data annotator', 'España'),
+    ('FEINA_ACTIVA', 'moderador', 'Barcelona'),
+    ('FEINA_ACTIVA', 'tramitador', 'Barcelona'),
+    ('FEINA_ACTIVA', 'data entry', 'Barcelona')
 ON CONFLICT DO NOTHING;
 
 COMMIT;

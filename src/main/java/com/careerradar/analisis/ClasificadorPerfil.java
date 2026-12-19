@@ -55,7 +55,13 @@ public class ClasificadorPerfil {
                     // Content moderation belongs here since 2026-12-19.
                     "moderador", "moderadora", "moderator", "moderacion", "content moderation", "moderacio",
                     "analista de continguts", "analista de contenido", "content analyst", "content reviewer",
-                    "revisor de contenido", "revisora de contenido", "community operations"),
+                    "revisor de contenido", "revisora de contenido", "community operations",
+                    // Titles from the back office CV and jobs that fit it (2026-12-19).
+                    "gestion de datos", "gestor de datos", "data management", "data specialist", "calidad de datos",
+                    "data quality", "data annotator", "data labeler", "data labeling", "anotador de datos",
+                    "anotadora de datos", "etiquetador de datos", "etiquetadora de datos", "verificador de datos",
+                    "verificadora de datos", "tramitador", "tramitadora", "gestor de casos", "gestora de casos",
+                    "case handler", "operations assistant", "gestio de dades"),
             // EXPLORAR has no keywords: only Samuel's sheet puts an offer there.
             Perfil.EXPLORAR, List.of());
 
@@ -89,7 +95,10 @@ public class ClasificadorPerfil {
                     "gestion documental", "facturacion", "control de calidad de datos", "administrative tasks",
                     "tasques administratives", "gestio administrativa",
                     "moderacion", "moderation", "politicas de contenido", "content policies", "content policy",
-                    "community guidelines", "normas de la comunidad", "contenido danino", "harmful content"),
+                    "community guidelines", "normas de la comunidad", "contenido danino", "harmful content",
+                    "gestion de datos", "data management", "calidad de datos", "data quality", "etiquetado de datos",
+                    "anotacion de datos", "data labeling", "data annotation", "verificacion de datos",
+                    "gestion de expedientes", "tramitacion", "alto volumen de casos"),
             Perfil.EXPLORAR, List.of());
 
     /** Puntos por perfil y frases que coincidieron, para explicar la decisión. */
