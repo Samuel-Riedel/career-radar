@@ -130,7 +130,27 @@ public class OfertaRepositorio {
                 rs.getInt("score_compatibilidad"), rs.getString("probabilidad_llamada"), rs.getString("canal_envio"),
                 rs.getString("url_aplicacion"), rs.getString("borrador_presentacion"),
                 rs.getBoolean("es_venta_en_frio"), rs.getString("estado"), Filas.fechaHora(rs, "fecha_deteccion"),
-                rs.getBoolean("importada_de_hoja"));
+                rs.getBoolean("importada_de_hoja"), List.of());
+    }
+
+    /**
+     * Offers the user applied to, whatever happened next. One moved back to pending was marked by mistake: not counted.
+     * CADUCADA and DESCARTADA only count if the history says they were APLICADA before.
+     */
+    public List<PreviousApplication> applications(int userId) {
+        return jdbc.sql("""
+                SELECT o.id, o.empresa, o.titulo_puesto, o.portal_origen, o.url_oferta, o.estado, o.fecha_aplicacion
+                FROM ofertas o
+                WHERE o.usuario_id = :user
+                  AND (o.estado IN ('APLICADA', 'PRUEBA_TECNICA', 'ENTREVISTA', 'OFERTA', 'CONTRATADO', 'RECHAZADA')
+                       OR o.estado IN ('CADUCADA', 'DESCARTADA') AND EXISTS (
+                           SELECT 1 FROM historial_estados h WHERE h.oferta_id = o.id AND h.estado_nuevo = 'APLICADA'))
+                ORDER BY o.fecha_aplicacion DESC NULLS LAST, o.id DESC
+                """).param("user", userId)
+                .query((rs, n) -> new PreviousApplication(rs.getLong("id"), rs.getString("empresa"), rs.getString("titulo_puesto"),
+                        rs.getString("portal_origen"), rs.getString("url_oferta"), rs.getString("estado"),
+                        Filas.fechaHora(rs, "fecha_aplicacion"), null))
+                .list();
     }
 
     /** Letters with accents and their plain form, for the queue's text search (same length, letter by letter). */

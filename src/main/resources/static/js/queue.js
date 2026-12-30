@@ -199,12 +199,34 @@ function offerCard(o, reload) {
         o.importadaDeHoja ? el('span', { className: 'badge badge-sheet', text: '📄 Hoja', attrs: { title: 'Viene de tu hoja diaria' } }) : null,
         el('span', { className: 'badge badge-last', text: '👁 Última abierta', attrs: { title: 'La última oferta que abriste desde aquí' } })),
       el('div', { className: 'muted', text: `${o.empresa} · ${o.portalOrigen}` }),
+      previousBlock(o),
       el('dl', { className: 'facts' }, facts.map(([k, v]) => el('div', {}, el('dt', { text: k }), el('dd', { text: v })))),
       o.tecnologias?.length ? el('div', { className: 'row' }, o.tecnologias.map(t => el('span', { className: 'chip', text: t }))) : null,
       cvBlock(o, cvReady),
       draftBlock(o),
       detailBlock(o),
       stateBlock(o, reload)));
+}
+
+const isRepeat = p => p.coincidencia !== 'SAME_COMPANY';
+const applicationText = p => `«${p.tituloPuesto}» · ${p.empresa} · ${p.portalOrigen} · ${label(p.estado)}`
+  + `${p.fechaAplicacion ? ` · ${format.dateTime(p.fechaAplicacion)}` : ''} (#${p.id})`;
+
+/** Warns about offers you already applied to: the same job (strong), or other jobs in the same company (a quiet line). */
+function previousBlock(o) {
+  const previous = o.candidaturasPrevias ?? [];
+  const repeats = previous.filter(isRepeat);
+  const others = previous.filter(p => !isRepeat(p));
+  const list = items => el('ul', {}, items.map(p => el('li', {}, applicationText(p), ' ', externalLink(p.urlOferta, 'Ver', '') )));
+  return el('div', {},
+    repeats.length ? el('div', { className: 'applied-warning', attrs: { role: 'note' } },
+      el('strong', { text: repeats[0].coincidencia === 'SAME_JOB'
+        ? '⚠ Ya aplicaste a un puesto igual o muy parecido en esta empresa'
+        : '⚠ Posible repetida: aplicaste a un puesto con el mismo título (no se sabe si es la misma empresa)' }),
+      list(repeats)) : null,
+    others.length ? el('details', { className: 'small muted' },
+      el('summary', { text: `Has aplicado a ${others.length === 1 ? 'otro puesto' : `otros ${others.length} puestos`} en esta empresa` }),
+      list(others)) : null);
 }
 
 /** Language of the offer as a small flag plus its code: Catalonia, Spain or England. */
@@ -308,7 +330,9 @@ function stateBlock(o, reload) {
   });
   confirm.addEventListener('click', async () => {
     const next = select.value;
-    const note = next === 'APLICADA' ? '\n\nEsto NO envía nada: solo registra que tú ya has aplicado.' : '';
+    const repeat = (o.candidaturasPrevias ?? []).find(isRepeat);
+    const note = next === 'APLICADA' ? `${repeat ? `\n\n⚠ Ojo, ya consta una candidatura parecida: ${applicationText(repeat)}.` : ''}`
+      + '\n\nEsto NO envía nada: solo registra que tú ya has aplicado.' : '';
     if (!await confirmDialog(`¿Pasar "${o.tituloPuesto}" (${o.empresa}) de ${label(o.estado)} a ${label(next)}?${note}`)) return;
     try {
       confirm.disabled = true;

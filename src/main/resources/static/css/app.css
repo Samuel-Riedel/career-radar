@@ -96,6 +96,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 
 /* Queue cards */
 .offer { display: grid; grid-template-columns: 64px 1fr; gap: 1rem; }
+.applied-warning { margin: .6rem 0; padding: .5rem .75rem; border-radius: 8px; border: 2px solid var(--serious); background: color-mix(in srgb, var(--serious) 14%, var(--surface-1)); font-size: .9rem; }
+.applied-warning ul { margin: .3rem 0 0; padding-left: 1.1rem; }
 .score { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 1.2rem;
   background: conic-gradient(var(--accent) calc(var(--pct) * 1%), var(--surface-2) 0); position: relative; }
 .score::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--surface-1); }

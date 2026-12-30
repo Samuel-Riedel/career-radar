@@ -1,5 +1,6 @@
 package com.careerradar.servicio;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -7,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.careerradar.analisis.AnalizadorOfertas;
+import com.careerradar.analisis.ApplicationMatcher;
 import com.careerradar.analisis.CalculadoraCompatibilidad;
 import com.careerradar.analisis.OfertaAnalizada;
 import com.careerradar.analisis.OfertaEntrada;
@@ -18,6 +20,7 @@ import com.careerradar.persistencia.HistorialRepositorio;
 import com.careerradar.persistencia.OfertaDetalle;
 import com.careerradar.persistencia.OfertaRepositorio;
 import com.careerradar.persistencia.OfertaResumen;
+import com.careerradar.persistencia.PreviousApplication;
 
 /**
  * Registro idempotente, cola de revisión y cambios de estado.
@@ -79,11 +82,20 @@ public class OfertaServicio {
     }
 
     public List<OfertaResumen> cola(int usuarioId, FiltroCola filtro) {
-        return ofertas.cola(usuarioId, filtro);
+        List<PreviousApplication> applications = ofertas.applications(usuarioId);
+        return ofertas.cola(usuarioId, filtro).stream().map(o -> withPrevious(o, applications)).toList();
+    }
+
+    /** Adds the applications that look like this offer, so the user does not apply twice. Only a warning: nothing is blocked. */
+    private static OfertaResumen withPrevious(OfertaResumen o, List<PreviousApplication> applications) {
+        return o.withPreviousApplications(applications.stream().filter(p -> p.id() != o.id())
+                .flatMap(p -> ApplicationMatcher.compare(o.empresa(), o.tituloPuesto(), p.empresa(), p.tituloPuesto()).map(p::as).stream())
+                .sorted(Comparator.comparing(PreviousApplication::coincidencia)).toList());
     }
 
     public OfertaDetalle detalle(int usuarioId, long id) {
         return ofertas.detalle(usuarioId, id, historial.deOferta(usuarioId, id))
+                .map(d -> d.withResumen(withPrevious(d.resumen(), ofertas.applications(usuarioId))))
                 .orElseThrow(() -> new NoEncontrado("No existe la oferta " + id));
     }
 

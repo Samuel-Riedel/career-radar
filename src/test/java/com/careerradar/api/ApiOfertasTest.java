@@ -308,6 +308,48 @@ class ApiOfertasTest extends PruebaApi {
     }
 
     @Nested
+    class AlreadyApplied {
+
+        private org.springframework.test.web.servlet.ResultActions queued(long id) throws Exception {
+            return getUrl("/api/ofertas/" + id).andExpect(status().isOk());
+        }
+
+        @Test
+        void warnsAboutTheSameJobOnAnotherPortalAndOtherJobsInTheCompany() throws Exception {
+            long applied = crear(oferta("https://x.com/1", "Satispay", "KYC Analyst (Fincrime Operations)", "Fraud", "Barcelona"));
+            long same = crear(oferta("https://y.com/1", "Satispay S.L.", "KYC Analyst", "Fraud", "Barcelona"));
+            long other = crear(oferta("https://y.com/2", "Satispay", "Java Developer", "Java", "Barcelona"));
+            long unrelated = crear(oferta("https://y.com/3", "Acme", "KYC Analyst", "Fraud", "Barcelona"));
+            queued(same).andExpect(jsonPath("$.resumen.candidaturasPrevias", hasSize(0)));     // nothing applied yet
+
+            patchJson("/api/ofertas/" + applied + "/estado", "{\"estado\": \"APLICADA\"}").andExpect(status().isOk());
+
+            queued(same).andExpect(jsonPath("$.resumen.candidaturasPrevias", hasSize(1)))
+                    .andExpect(jsonPath("$.resumen.candidaturasPrevias[0].id").value(applied))
+                    .andExpect(jsonPath("$.resumen.candidaturasPrevias[0].coincidencia").value("SAME_JOB"))
+                    .andExpect(jsonPath("$.resumen.candidaturasPrevias[0].fechaAplicacion").value(notNullValue()));
+            queued(other).andExpect(jsonPath("$.resumen.candidaturasPrevias[0].coincidencia").value("SAME_COMPANY"));
+            queued(unrelated).andExpect(jsonPath("$.resumen.candidaturasPrevias", hasSize(0)));
+            queued(applied).andExpect(jsonPath("$.resumen.candidaturasPrevias", hasSize(0)));  // never itself
+            getUrl("/api/ofertas/cola").andExpect(jsonPath("$[?(@.id == " + same + ")].candidaturasPrevias[0].id").value((int) applied));
+
+            // Still an application after the ad expires, but not if it went back to pending (marked by mistake).
+            patchJson("/api/ofertas/" + applied + "/estado", "{\"estado\": \"CADUCADA\"}").andExpect(status().isOk());
+            queued(same).andExpect(jsonPath("$.resumen.candidaturasPrevias", hasSize(1)));
+            patchJson("/api/ofertas/" + applied + "/estado", "{\"estado\": \"DETECTADA\"}").andExpect(status().isOk());
+            queued(same).andExpect(jsonPath("$.resumen.candidaturasPrevias", hasSize(0)));
+        }
+
+        @Test
+        void expiredOrDiscardedWithoutApplyingDoesNotCount() throws Exception {
+            long gone = crear(oferta("https://x.com/1", "Acme", "KYC Analyst", "Fraud", "Barcelona"));
+            long same = crear(oferta("https://y.com/1", "Acme SL", "KYC Analyst", "Fraud", "Barcelona"));
+            patchJson("/api/ofertas/" + gone + "/estado", "{\"estado\": \"CADUCADA\"}").andExpect(status().isOk());
+            queued(same).andExpect(jsonPath("$.resumen.candidaturasPrevias", hasSize(0)));
+        }
+    }
+
+    @Nested
     class CambioDeEstado {
 
         @Test

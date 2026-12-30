@@ -17,4 +17,9 @@ public record OfertaDetalle(
         LocalDateTime fechaAplicacion,
         String notasUsuario,
         List<HistorialEstado> historial) {
+
+    public OfertaDetalle withResumen(OfertaResumen changed) {
+        return new OfertaDetalle(changed, cuentaPortalId, moneda, desgloseScore, motivoDescarte, fechaPublicacion, fechaAplicacion,
+                notasUsuario, historial);
+    }
 }
