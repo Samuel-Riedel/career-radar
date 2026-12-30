@@ -35,6 +35,8 @@ class ClasificadorYIdiomaTest {
             "Data Annotator | Data labeling for AI models | BACK_OFFICE",
             "Tramitador/a de siniestros | Gestión de expedientes | BACK_OFFICE",
             "KYC Analyst | Banking team in Barcelona | MOD_OPS",
+            "AML Analyst | Join our team | MOD_OPS",
+            "KYC Quality Specialist | Join our team | MOD_OPS",
             "Analista KYC | Equipo de un banco | MOD_OPS",
             "Content Quality Analyst | Join our team | BACK_OFFICE",
             "Content Operations Specialist | Join our team | BACK_OFFICE",

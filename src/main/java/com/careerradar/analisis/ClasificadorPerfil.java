@@ -44,7 +44,8 @@ public class ClasificadorPerfil {
                     "fraud specialist", "especialista en fraude", "safety analyst", "integrity analyst",
                     "threat intelligence", "intelligence analyst", "analista de inteligencia", "analista de frau",
                     // Identity checks against fraud (2026-12-29).
-                    "kyc analyst", "analista kyc", "analista de kyc", "kyc specialist", "kycb analyst", "kyb analyst"),
+                    "kyc analyst", "analista kyc", "analista de kyc", "kyc specialist", "kycb analyst", "kyb analyst",
+                    "kyb specialist", "kyc quality", "aml analyst", "analista aml", "analista de aml", "aml specialist"),
             Perfil.CALL_CENTER, List.of(
                     "teleoperador", "teleoperadora", "call center", "callcenter", "contact center",
                     "atencion telefonica", "soporte telefonico", "atencion al cliente", "customer service",

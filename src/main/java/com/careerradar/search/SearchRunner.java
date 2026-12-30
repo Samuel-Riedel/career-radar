@@ -194,11 +194,11 @@ public class SearchRunner {
         SourceResult r = new SourceResult();
         List<String> blockedDomains = blocked.dominiosActivos();
         String city = profiles.de(source.userId()).ciudadNormalizada();
-        for (FoundJob job : jobs.stream().limit(MAX_PER_SOURCE).toList()) {
-            if (source.kind().filtersByLocation() && !LocationFilter.relevant(job.location(), city)) {
-                r.skipped++;
-                continue;
-            }
+        // The place is checked before the limit: a big company lists hundreds of jobs abroad before the ones here.
+        List<FoundJob> relevant = source.kind().filtersByLocation()
+                ? jobs.stream().filter(job -> LocationFilter.relevant(job.location(), city)).toList() : jobs;
+        r.skipped += jobs.size() - relevant.size();
+        for (FoundJob job : relevant.stream().limit(MAX_PER_SOURCE).toList()) {
             r.found++;
             if (isBlocked(job.sourceDomain(), blockedDomains)) {
                 r.exclude("dominio bloqueado");

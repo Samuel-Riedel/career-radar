@@ -18,6 +18,12 @@ public class JobSourceRepository {
             id, usuario_id, kind, target, location, active, created_at, last_run_at, last_status, last_message, last_found, last_created
             """;
 
+    /**
+     * Sources whose last run did not finish (or that never ran) go first, then the ones that ran longest ago. When an
+     * API cuts a run short because of its limit, the searches left out are the first of the next run.
+     */
+    private static final String FAIR_ORDER = " ORDER BY (last_status IS NOT DISTINCT FROM 'OK'), last_run_at NULLS FIRST, id";
+
     private final JdbcClient jdbc;
 
     public JobSourceRepository(JdbcClient jdbc) {
@@ -32,14 +38,13 @@ public class JobSourceRepository {
 
     /** For the automatic run: the sources of every active user, each with its owner. Not for web requests. */
     public List<JobSource> activeOfEveryUser() {
-        return jdbc.sql("SELECT " + COLUMNS + """
-                 FROM job_sources WHERE active AND usuario_id IN (SELECT id FROM usuarios WHERE activo) ORDER BY id
-                """)
+        return jdbc.sql("SELECT " + COLUMNS
+                + " FROM job_sources WHERE active AND usuario_id IN (SELECT id FROM usuarios WHERE activo)" + FAIR_ORDER)
                 .query(JobSourceRepository::row).list();
     }
 
     public List<JobSource> activeOf(int userId) {
-        return jdbc.sql("SELECT " + COLUMNS + " FROM job_sources WHERE active AND usuario_id = :user ORDER BY id")
+        return jdbc.sql("SELECT " + COLUMNS + " FROM job_sources WHERE active AND usuario_id = :user" + FAIR_ORDER)
                 .param("user", userId).query(JobSourceRepository::row).list();
     }
 

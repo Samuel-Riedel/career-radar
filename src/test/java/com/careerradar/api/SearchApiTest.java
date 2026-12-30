@@ -13,12 +13,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+import com.careerradar.search.JobSource;
+import com.careerradar.search.JobSourceRepository;
 import com.careerradar.search.SearchRunner;
 
 class SearchApiTest extends PruebaApi {
 
     @Autowired
     SearchRunner runner;
+    @Autowired
+    JobSourceRepository sources;
 
     @DynamicPropertySource
     static void fakeApis(DynamicPropertyRegistry r) {
@@ -233,6 +237,19 @@ class SearchApiTest extends PruebaApi {
         assertThat(s.created()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT last_status FROM job_sources WHERE target = 'ratelimited'", String.class)).isEqualTo("BLOCKED");
         assertThat(FakeJobApis.INSTANCE.requests.stream().filter(r -> r.contains("ratelimited")).count()).isEqualTo(1);
+    }
+
+    @Test
+    void searchesLeftOutByALimitGoFirstNextTime() {
+        onlySources("JOOBLE", "one", "Barcelona", "JOOBLE", "two", "Barcelona", "JOOBLE", "three", "Barcelona",
+                "JOOBLE", "never", "Barcelona");
+        jdbc.update("UPDATE job_sources SET last_status = 'OK', last_run_at = TIMESTAMP '2026-12-30 08:00:02' WHERE target = 'one'");
+        jdbc.update("UPDATE job_sources SET last_status = 'OK', last_run_at = TIMESTAMP '2026-12-30 08:00:01' WHERE target = 'two'");
+        jdbc.update("UPDATE job_sources SET last_status = 'BLOCKED', last_run_at = TIMESTAMP '2026-12-30 08:00:03' WHERE target = 'three'");
+
+        assertThat(sources.activeOfEveryUser()).extracting(JobSource::target).containsExactly("never", "three", "two", "one");
+        int owner = jdbc.queryForObject("SELECT fn_propietario_inicial()", Integer.class);
+        assertThat(sources.activeOf(owner)).extracting(JobSource::target).containsExactly("never", "three", "two", "one");
     }
 
     @Test
