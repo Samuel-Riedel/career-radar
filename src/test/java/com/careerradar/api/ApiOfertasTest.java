@@ -280,6 +280,11 @@ class ApiOfertasTest extends PruebaApi {
                     + " cv_archivo = replace(cv_archivo, 'ModOps', 'BackOffice') WHERE id = ?", kyc);
 
             assertThat(ids("?puesto=TRUST_SAFETY")).containsExactly(trust);
+            long osint = crear(oferta("https://x.com/o", "O", "OSINT Investigator", "OSINT", "Barcelona"));
+            long both = crear(oferta("https://x.com/b2", "B2", "Trust & Safety / OSINT Analyst", "OSINT", "Barcelona"));
+            assertThat(ids("?puesto=OSINT")).containsExactlyInAnyOrder(osint, both);
+            assertThat(ids("?puesto=TRUST_SAFETY")).containsExactlyInAnyOrder(trust, both);
+            jdbc.update("UPDATE ofertas SET titulo_puesto = 'Otro puesto' WHERE id IN (?, ?)", osint, both);
             assertThat(ids("?puesto=CONTENT")).containsExactly(content);
             jdbc.update("UPDATE ofertas SET titulo_puesto = 'Business Intelligence Analyst' WHERE id = ?", third);
             assertThat(ids("?puesto=TRUST_SAFETY")).containsExactly(trust);
@@ -288,7 +293,7 @@ class ApiOfertasTest extends PruebaApi {
             assertThat(ids("?puesto=TRUST_SAFETY,CONTENT,FRAUD,KYC")).containsExactlyInAnyOrder(trust, content, fraud, kyc);
             assertThat(ids("?puesto=JUNIOR_DEV")).contains(intern).doesNotContain(kyc);
             assertThat(ids("?puesto=FRAUD&texto=pagos")).containsExactly(fraud);
-            assertThat(ids("")).hasSize(8);
+            assertThat(ids("")).hasSize(10);
             getUrl("/api/ofertas/cola?puesto=ASTRONAUTA").andExpect(status().isBadRequest());
         }
 

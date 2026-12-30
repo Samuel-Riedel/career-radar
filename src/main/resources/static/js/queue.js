@@ -16,7 +16,12 @@ const SORTS = [
 ];
 // Filters are remembered in this browser, so a reload or a tab change keeps them.
 const STORAGE_KEY = 'career-radar.queue-filters';
+// Kinds of job by title, across categories; a family with several also has an "all of these" option.
+const JOB_OPTIONS = JOB_GROUPS.map(([family, groups]) => [family,
+  [...(groups.length > 1 ? [[groups.map(([value]) => value).join(','), `${family}: todos`]] : []), ...groups]]);
 const filters = { ...DEFAULT_FILTERS, ...savedFilters() };
+// A remembered option that no longer exists would filter the list without showing it in the drop-down.
+if (!JOB_OPTIONS.some(([, options]) => options.some(([value]) => value === filters.puesto))) filters.puesto = '';
 
 function savedFilters() {
   try {
@@ -76,12 +81,11 @@ function filterBar(root) {
   const select = (name, options, text) => el('label', {}, text,
     el('select', { on: { change: e => { filters[name] = e.target.value; reload(); } } },
       options.map(([value, optionText]) => el('option', { value, text: optionText, selected: filters[name] === value }))));
-  // Kinds of job by title, across categories; a family with several also has an "all of these" option.
   const jobGroups = el('label', {}, 'Tipo de puesto',
     el('select', { on: { change: e => { filters.puesto = e.target.value; reload(); } } },
       el('option', { value: '', text: 'Todos', selected: filters.puesto === '' }),
-      JOB_GROUPS.map(([family, groups]) => el('optgroup', { attrs: { label: family } },
-        [...(groups.length > 1 ? [[groups.map(([value]) => value).join(','), `${family}: todos`]] : []), ...groups].map(([value, text]) =>
+      JOB_OPTIONS.map(([family, options]) => el('optgroup', { attrs: { label: family } },
+        options.map(([value, text]) =>
           el('option', { value, text, selected: filters.puesto === value }))))));
   let typing;
   const search = el('input', { type: 'search', value: filters.texto, attrs: { placeholder: 'Título, empresa o portal', maxlength: 200, style: 'width:14rem' },

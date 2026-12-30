@@ -36,7 +36,7 @@ export const KINDS_WITH_LOCATION = ['ADZUNA', 'JOOBLE', 'INFOJOBS', 'FEINA_ACTIV
 export const ACCESS_METHODS = ['PASSWORD', 'GOOGLE_OAUTH', 'GITHUB_OAUTH', 'MAGIC_LINK'];
 /** Kinds of job for the queue filter (JobGroup in the backend), by family. */
 export const JOB_GROUPS = [
-  ['Contenido, fraude y KYC', [['TRUST_SAFETY', 'Trust & Safety / OSINT'], ['CONTENT', 'Contenido: calidad, operaciones y moderación'], ['FRAUD', 'Fraude'], ['KYC', 'KYC / prevención de blanqueo']]],
+  ['Contenido, fraude y KYC', [['TRUST_SAFETY', 'Trust & Safety'], ['OSINT', 'OSINT / Investigación'], ['CONTENT', 'Contenido: calidad, operaciones y moderación'], ['FRAUD', 'Fraude'], ['KYC', 'KYC / prevención de blanqueo']]],
   ['Soporte y QA', [['SUPPORT', 'Soporte técnico, helpdesk y aplicaciones'], ['QA', 'QA / Tester']]],
   ['Oficina', [['OFFICE', 'Back office, administrativo y operations assistant']]],
   ['Programación', [['BACKEND', 'Java / Backend'], ['JUNIOR_DEV', 'Prácticas DAM / Programador junior']]],

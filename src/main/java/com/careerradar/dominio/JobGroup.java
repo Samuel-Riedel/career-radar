@@ -6,8 +6,8 @@ package com.careerradar.dominio;
  * An offer can belong to several groups, or to none.
  */
 public enum JobGroup {
-    TRUST_SAFETY("trust (and |y )?safety|safety analyst|integrity analyst|osint|(threat|crime) intelligence"
-            + "|analista de inteligencia"),
+    TRUST_SAFETY("trust (and |y )?safety|safety analyst|integrity analyst"),
+    OSINT("osint|open source intelligence|(threat|crime) intelligence|analista de inteligencia"),
     CONTENT("content (quality|operations|moderation|moderators?|review|reviewer|analyst|policy)|moderador(a|es|as)?|moderacion"
             + "|moderacio|(analista|revisor|revisora|calidad|operaciones|moderar) de contenidos?|community operations"),
     FRAUD("fraud|fraude|frau|antifraud|antifraude|fincrime|financial crime"),
