@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /** Catálogo de tecnologías reconocibles: nombre canónico → formas de escribirlo (normalizadas). */
 final class Tecnologias {
@@ -46,6 +47,14 @@ final class Tecnologias {
         CATALOGO.put("Excel", List.of("excel"));
         CATALOGO.put("Google Sheets", List.of("google sheets"));
         CATALOGO.put("OSINT", List.of("osint", "open source intelligence"));
+    }
+
+    /** The catalogue name of a technology written in any of its forms: "postgres" -> "PostgreSQL". */
+    static Optional<String> canonico(String escrito) {
+        String buscado = Texto.palabras(escrito).strip();
+        return CATALOGO.entrySet().stream()
+                .filter(e -> e.getValue().contains(buscado) || Texto.palabras(e.getKey()).strip().equals(buscado))
+                .map(Map.Entry::getKey).findFirst();
     }
 
     static List<String> detectar(String palabras) {

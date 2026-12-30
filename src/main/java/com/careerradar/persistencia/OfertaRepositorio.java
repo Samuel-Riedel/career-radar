@@ -19,6 +19,7 @@ import com.careerradar.dominio.EstadoOferta;
 /**
  * Acceso a la tabla ofertas. No hay ningún DELETE: la base de datos lo impide igualmente.
  * El único UPDATE es el cambio de estado (con su fila en historial_estados).
+ * Every method takes the user first: an offer of somebody else is the same as one that does not exist.
  */
 @Repository
 public class OfertaRepositorio {
@@ -40,8 +41,12 @@ public class OfertaRepositorio {
     }
 
     /** id de una oferta ya guardada con la misma URL normalizada o el mismo hash. */
-    public Optional<Long> buscarDuplicado(String urlNormalizada, String hash) {
-        return jdbc.sql("SELECT id FROM ofertas WHERE url_oferta = :url OR hash_dedup = :hash ORDER BY id LIMIT 1")
+    public Optional<Long> buscarDuplicado(int usuarioId, String urlNormalizada, String hash) {
+        return jdbc.sql("""
+                SELECT id FROM ofertas WHERE usuario_id = :usuario AND (url_oferta = :url OR hash_dedup = :hash)
+                ORDER BY id LIMIT 1
+                """)
+                .param("usuario", usuarioId)
                 .param("url", urlNormalizada)
                 .param("hash", hash)
                 .query(Long.class)
@@ -52,18 +57,18 @@ public class OfertaRepositorio {
      * INSERT idempotente: si otra petición la guardó a la vez (misma URL o hash),
      * no inserta nada y devuelve vacío. Nunca modifica la fila existente.
      */
-    public Optional<Long> insertar(OfertaAnalizada a, DatosEnvio envio) {
+    public Optional<Long> insertar(int usuarioId, OfertaAnalizada a, DatosEnvio envio) {
         BigDecimal horas = a.horasSemanales();
         return jdbc.sql("""
                 INSERT INTO ofertas (
-                    url_oferta, portal_origen, canal_envio, url_aplicacion, cuenta_portal_id,
+                    usuario_id, url_oferta, portal_origen, canal_envio, url_aplicacion, cuenta_portal_id,
                     empresa, titulo_puesto, perfil_asignado, idioma, cv_archivo, modalidad, ubicacion,
                     nivel, horas_semanales, tipo_jornada, tipo_contrato,
                     salario_min, salario_max, salario_explicito, salario_periodo_origen,
                     tecnologias, score_compatibilidad, desglose_score, probabilidad_llamada,
                     estado, fecha_publicacion, es_venta_en_frio, importada_de_hoja)
                 VALUES (
-                    :url, :portal, :canal, :urlAplicacion, :cuenta,
+                    :usuario, :url, :portal, :canal, :urlAplicacion, :cuenta,
                     :empresa, :titulo, :perfil, :idioma, :cv, :modalidad, :ubicacion,
                     :nivel, :horas, :jornada, :contrato,
                     :salarioMin, :salarioMax, :salarioExplicito, :periodo,
@@ -72,6 +77,7 @@ public class OfertaRepositorio {
                 ON CONFLICT DO NOTHING
                 RETURNING id
                 """)
+                .param("usuario", usuarioId)
                 .param("url", a.urlNormalizada())
                 .param("portal", a.entrada().portalOrigen().strip())
                 .param("canal", envio.canalEnvio())
@@ -132,13 +138,14 @@ public class OfertaRepositorio {
     private static final String PLAIN = "aeiouaeiouaeiouaeiouncAEIOUAEIOUAEIOUAEIOUNC";
 
     /** Cola de revisión: solo categorías activas, en el orden pedido (por defecto, de mayor a menor puntuación). */
-    public List<OfertaResumen> cola(FiltroCola f) {
+    public List<OfertaResumen> cola(int usuarioId, FiltroCola f) {
         StringBuilder sql = new StringBuilder("SELECT " + COLUMNAS_RESUMEN + """
                 FROM ofertas o
-                JOIN categorias_config c ON c.codigo = o.perfil_asignado AND c.activa
-                WHERE o.estado IN (:estados) AND o.score_compatibilidad >= :minimo
+                JOIN categorias_usuario c ON c.usuario_id = o.usuario_id AND c.codigo = o.perfil_asignado AND c.activa
+                WHERE o.usuario_id = :usuario AND o.estado IN (:estados) AND o.score_compatibilidad >= :minimo
                 """);
         Map<String, Object> p = new HashMap<>();
+        p.put("usuario", usuarioId);
         p.put("estados", f.estados().stream().map(EstadoOferta::name).toList());
         p.put("minimo", f.scoreMinimo());
         if (f.perfil() != null) {
@@ -166,6 +173,13 @@ public class OfertaRepositorio {
                 p.put("word" + i, "%" + plain.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
             }
         }
+        if (f.jobGroups() != null && !f.jobGroups().isEmpty()) {
+            p.put("accented", ACCENTED);
+            p.put("plain", PLAIN);
+            p.put("jobGroups", f.jobGroups().stream().map(g -> g.titlePattern).collect(java.util.stream.Collectors.joining("|")));
+            sql.append(" AND ' ' || regexp_replace(lower(translate(o.titulo_puesto, :accented, :plain)), '[^a-z0-9+#]+', ' ', 'g')"
+                    + " || ' ' ~ :jobGroups");
+        }
         switch (f.sheet() == null ? FiltroCola.Sheet.INCLUDE : f.sheet()) {
             case EXCLUDE -> sql.append(" AND NOT o.importada_de_hoja");
             case ONLY -> sql.append(" AND o.importada_de_hoja");
@@ -181,7 +195,7 @@ public class OfertaRepositorio {
         return jdbc.sql(sql.toString()).params(p).query((rs, n) -> resumen(rs)).list();
     }
 
-    public Optional<OfertaDetalle> detalle(long id, List<HistorialEstado> historial) {
+    public Optional<OfertaDetalle> detalle(int usuarioId, long id, List<HistorialEstado> historial) {
         RowMapper<OfertaDetalle> mapper = (rs, n) -> new OfertaDetalle(
                 resumen(rs), Filas.entero(rs, "cuenta_portal_id"), rs.getString("moneda"),
                 rs.getString("desglose_score"), rs.getString("motivo_descarte"),
@@ -190,16 +204,17 @@ public class OfertaRepositorio {
         return jdbc.sql("SELECT " + COLUMNAS_RESUMEN + """
                 , o.cuenta_portal_id, o.moneda, o.desglose_score::text AS desglose_score,
                   o.motivo_descarte, o.fecha_publicacion, o.fecha_aplicacion, o.notas_usuario
-                FROM ofertas o WHERE o.id = :id
-                """).param("id", id).query(mapper).optional();
+                FROM ofertas o WHERE o.id = :id AND o.usuario_id = :usuario
+                """).param("id", id).param("usuario", usuarioId).query(mapper).optional();
     }
 
     /** Estado y puntuación actuales, bloqueando la fila hasta el final de la transacción. */
     public record EstadoActual(EstadoOferta estado, int score) {
     }
 
-    public Optional<EstadoActual> bloquearParaCambio(long id) {
-        return jdbc.sql("SELECT estado, score_compatibilidad FROM ofertas WHERE id = :id FOR UPDATE")
+    public Optional<EstadoActual> bloquearParaCambio(int usuarioId, long id) {
+        return jdbc.sql("SELECT estado, score_compatibilidad FROM ofertas WHERE id = :id AND usuario_id = :usuario FOR UPDATE")
+                .param("usuario", usuarioId)
                 .param("id", id)
                 .query((rs, n) -> new EstadoActual(EstadoOferta.valueOf(rs.getString(1)), rs.getInt(2)))
                 .optional();
@@ -209,7 +224,7 @@ public class OfertaRepositorio {
      * Cambia el estado. Al pasar a APLICADA guarda la fecha (solo la primera vez);
      * al pasar a DESCARTADA o RECHAZADA guarda el motivo si se da.
      */
-    public void cambiarEstado(long id, EstadoOferta nuevo, String motivoDescarte) {
+    public void cambiarEstado(int usuarioId, long id, EstadoOferta nuevo, String motivoDescarte) {
         jdbc.sql("""
                 UPDATE ofertas SET
                     estado = :estado,
@@ -217,8 +232,9 @@ public class OfertaRepositorio {
                                             ELSE fecha_aplicacion END,
                     motivo_descarte = CASE WHEN :estado IN ('DESCARTADA', 'RECHAZADA') THEN COALESCE(:motivo, motivo_descarte)
                                            ELSE motivo_descarte END
-                WHERE id = :id
+                WHERE id = :id AND usuario_id = :usuario
                 """)
+                .param("usuario", usuarioId)
                 .param("estado", nuevo.name())
                 .param("motivo", motivoDescarte)
                 .param("id", id)

@@ -2,39 +2,76 @@ package com.careerradar.analisis;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 
+import com.careerradar.dominio.Idioma;
 import com.careerradar.dominio.Perfil;
 
 /**
- * Lo que el candidato SABE de verdad, según CLAUDE.md (sección 4).
- * Si tu stack cambia, cámbialo aquí: es lo único que usa la puntuación de tecnologías.
- * Los nombres deben coincidir con los del catálogo de {@link Tecnologias}.
+ * What a user can really do and what they look for (tables perfiles_candidato and habilidades_usuario).
+ * It is all the score knows about the person. What they have not said is null (or empty) and scores neutral.
+ *
+ * @param salarioReferencia gross yearly salary, only a GUIDE: a lower one never discards an offer
+ * @param ciudad            city in Spain where they can work on site or hybrid
+ * @param anosExperiencia   up to how many years of required experience suit them
+ * @param idiomas           languages their CVs cover
  */
-public final class PerfilCandidato {
+public record PerfilCandidato(BigDecimal salarioReferencia, String ciudad, Integer anosExperiencia, Set<Idioma> idiomas,
+        List<Habilidad> habilidades) {
 
-    private PerfilCandidato() {
+    /** Someone who has not filled in their profile yet. */
+    public static final PerfilCandidato VACIO = new PerfilCandidato(null, null, null, Set.of(), List.of());
+
+    /**
+     * Something the user can do. If it is in the catalogue of {@link Tecnologias} ("postgres") it takes the
+     * catalogue name ("PostgreSQL"); any other ("geriatría", "carretillero") is looked for in the offers as written.
+     *
+     * @param soloCategorias categories where it counts; empty = all of them
+     */
+    public record Habilidad(String nombre, Set<Perfil> soloCategorias) {
+
+        public Habilidad {
+            nombre = Tecnologias.canonico(nombre).orElse(nombre.strip());
+            soloCategorias = Set.copyOf(soloCategorias);
+        }
+
+        /** Not in the catalogue: only this user's offers are searched for it. */
+        boolean propia() {
+            return !Tecnologias.CATALOGO.containsKey(nombre);
+        }
+
+        private boolean cuentaEn(Perfil perfil) {
+            return soloCategorias.isEmpty() || soloCategorias.contains(perfil);
+        }
     }
 
-    static final List<String> STACK_COMUN = List.of("Java", "SQL", "PostgreSQL", "Linux", "Docker", "Git", "Maven", "Python");
-
-    static final Map<Perfil, List<String>> STACK_EXTRA = Map.of(
-            Perfil.DEV, List.of(),
-            Perfil.IT, List.of(),
-            Perfil.MOD_OPS, List.of("OSINT", "Excel", "Google Sheets"),
-            Perfil.CALL_CENTER, List.of(),
-            Perfil.BACK_OFFICE, List.of("Excel", "Jira", "Google Sheets"),
-            Perfil.EXPLORAR, List.of());
-
-    static boolean domina(Perfil perfil, String tecnologia) {
-        return STACK_COMUN.contains(tecnologia) || STACK_EXTRA.get(perfil).contains(tecnologia);
+    public PerfilCandidato {
+        ciudad = ciudad == null || ciudad.isBlank() ? null : ciudad.strip();
+        idiomas = Set.copyOf(idiomas);
+        habilidades = List.copyOf(habilidades);
     }
 
-    /** Whether the technology is in the candidate's stack (any category). Used by the dashboard ranking. */
-    public static boolean isInCandidateStack(String technology) {
-        return STACK_COMUN.contains(technology) || STACK_EXTRA.values().stream().anyMatch(l -> l.contains(technology));
+    boolean domina(Perfil perfil, String tecnologia) {
+        return habilidades.stream().anyMatch(h -> h.nombre().equals(tecnologia) && h.cuentaEn(perfil));
     }
 
-    /** Referencia ORIENTATIVA de salario bruto anual: no descarta ni penaliza fuerte por debajo. */
-    public static final BigDecimal SALARIO_REFERENCIA = BigDecimal.valueOf(20_000);
+    /** The user's own skills (outside the catalogue) that count in this category. */
+    List<String> propias(Perfil perfil) {
+        return habilidades.stream().filter(h -> h.propia() && h.cuentaEn(perfil)).map(Habilidad::nombre).toList();
+    }
+
+    /** Whether the user has this skill in any category. Used by the dashboard ranking. */
+    public boolean tiene(String tecnologia) {
+        return habilidades.stream().anyMatch(h -> h.nombre().equals(tecnologia));
+    }
+
+    boolean cubre(Idioma idioma) {
+        // There are no CVs in Catalan: those offers use the Spanish one.
+        return idiomas.contains(idioma) || idioma == Idioma.CA && idiomas.contains(Idioma.ES);
+    }
+
+    /** The city as a phrase to look for: "Santa Cruz de Tenerife, España" -> "santa cruz de tenerife"; "" if none. */
+    public String ciudadNormalizada() {
+        return ciudad == null ? "" : Texto.palabras(ciudad.split("[,(]", 2)[0]).strip();
+    }
 }

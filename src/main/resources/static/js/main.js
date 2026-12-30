@@ -1,5 +1,6 @@
-// Tab navigation and the CV warning in the header.
-import { api } from './api.js';
+// Who is signed in, tab navigation and the CV warning in the header.
+import { api, goToLogin } from './api.js';
+import { el, clear, toast } from './dom.js';
 import { renderQueue } from './queue.js';
 import { renderAnalytics, renderRadar, renderFunnel, invalidateAnalytics } from './analytics.js';
 import { renderAccounts } from './accounts.js';
@@ -32,6 +33,22 @@ function show(tab) {
   history.replaceState(null, '', `#${tab}`);
 }
 
+function showSession(me) {
+  const out = el('button', { className: 'btn', type: 'button', text: 'Cerrar sesión' });
+  out.addEventListener('click', async () => {
+    try {
+      await api.logout();
+      goToLogin();
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
+  clear(document.getElementById('session')).append(...[
+    el('span', { className: 'session-name', text: me.nombreVisible }),
+    me.esAdmin && el('span', { className: 'chip', text: 'Admin' }),
+    out].filter(Boolean));
+}
+
 async function refreshCvWarning() {
   const box = document.getElementById('cv-warning');
   try {
@@ -45,9 +62,13 @@ async function refreshCvWarning() {
   }
 }
 
+// The browser's Back button may bring back this page as it was before signing out: load it again.
+window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+
 for (const button of document.querySelectorAll('.tabs button')) {
   button.addEventListener('click', () => show(button.dataset.tab));
 }
+api.me().then(showSession, e => toast(e.message, true));
 const initial = location.hash.slice(1);
 show(renderers[initial] ? initial : 'queue');
 refreshCvWarning();

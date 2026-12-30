@@ -32,7 +32,7 @@ services:
     volumes:
       - ./cvs:/app/cvs:ro
     ports:
-      # No login yet: reachable on the private network, never forwarded to the internet.
+      # Reachable on the private network only (login required), never forwarded to the internet.
       - "8095:8095"
     networks:
       - postgres

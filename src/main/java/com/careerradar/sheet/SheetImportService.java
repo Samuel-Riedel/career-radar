@@ -82,21 +82,21 @@ public class SheetImportService {
 
     /** What the import would do. Saves nothing. */
     @Transactional(readOnly = true)
-    public Report preview(String fileName, String content) {
-        return run(fileName, content, false);
+    public Report preview(int userId, String fileName, String content) {
+        return run(userId, fileName, content, false);
     }
 
     /** Imports the sheet and keeps a copy of the file. All or nothing. */
     @Transactional
-    public Report importSheet(String fileName, String content) {
-        return run(fileName, content, true);
+    public Report importSheet(int userId, String fileName, String content) {
+        return run(userId, fileName, content, true);
     }
 
-    public List<SheetImportRepository.ImportSummary> history() {
-        return imports.list();
+    public List<SheetImportRepository.ImportSummary> history(int userId) {
+        return imports.list(userId);
     }
 
-    private Report run(String fileName, String content, boolean save) {
+    private Report run(int userId, String fileName, String content, boolean save) {
         SheetParser.Parsed parsed = SheetParser.parse(content);
         if (parsed.error() != null) {
             throw new PeticionInvalida(parsed.error());
@@ -105,7 +105,7 @@ public class SheetImportService {
         Set<String> seenUrls = new HashSet<>();
         Set<String> seenHashes = new HashSet<>();
         for (SheetRow row : parsed.rows()) {
-            results.add(save ? importRow(row, seenUrls, seenHashes) : previewRow(row, seenUrls, seenHashes));
+            results.add(save ? importRow(userId, row, seenUrls, seenHashes) : previewRow(userId, row, seenUrls, seenHashes));
         }
         int newOffers = count(results, Outcome.NEW);
         int duplicates = count(results, Outcome.DUPLICATE);
@@ -115,7 +115,7 @@ public class SheetImportService {
         int states = (int) results.stream().filter(RowResult::stateApplies).count();
         Long importId = null;
         if (save) {
-            importId = imports.save(fileName, content, results.size(), newOffers, duplicates + repeated,
+            importId = imports.save(userId, fileName, content, results.size(), newOffers, duplicates + repeated,
                     excluded + invalid, states);
         }
         return new Report(fileName, results.size(), newOffers, duplicates, repeated, excluded, invalid, states, importId,
@@ -128,7 +128,7 @@ public class SheetImportService {
 
     // ------------------------------------------------------------------ preview
 
-    private RowResult previewRow(SheetRow row, Set<String> seenUrls, Set<String> seenHashes) {
+    private RowResult previewRow(int userId, SheetRow row, Set<String> seenUrls, Set<String> seenHashes) {
         String invalid = invalidReason(row);
         if (invalid != null) {
             return result(row, Outcome.INVALID, invalid, null, null, false, null);
@@ -137,15 +137,15 @@ public class SheetImportService {
         if (repeated(entry, seenUrls, seenHashes)) {
             return result(row, Outcome.REPEATED_IN_FILE, "Repetida más arriba en la hoja", null, null, false, null);
         }
-        ResultadoAnalisis analysis = analyzer.analizar(entry, hint(row));
+        ResultadoAnalisis analysis = analyzer.analizar(userId, entry, hint(row));
         if (analysis.excluida()) {
             return result(row, Outcome.EXCLUDED, readable(analysis.motivosExclusion()), null, null, false, null);
         }
         OfertaAnalizada a = analysis.oferta().orElseThrow();
         EstadoOferta target = targetState(row.state());
-        var existing = offerRepository.buscarDuplicado(a.urlNormalizada(), a.hashDedup());
+        var existing = offerRepository.buscarDuplicado(userId, a.urlNormalizada(), a.hashDedup());
         if (existing.isPresent()) {
-            EstadoOferta current = imports.state(existing.get());
+            EstadoOferta current = imports.state(userId, existing.get());
             boolean applies = target != null && waitingForReview(current) && current != target;
             return result(row, Outcome.DUPLICATE, "Ya la tenías (#" + existing.get() + ", " + current + ")", a, target,
                     applies, existing.get());
@@ -155,7 +155,7 @@ public class SheetImportService {
 
     // ------------------------------------------------------------------- import
 
-    private RowResult importRow(SheetRow row, Set<String> seenUrls, Set<String> seenHashes) {
+    private RowResult importRow(int userId, SheetRow row, Set<String> seenUrls, Set<String> seenHashes) {
         String invalid = invalidReason(row);
         if (invalid != null) {
             return result(row, Outcome.INVALID, invalid, null, null, false, null);
@@ -165,18 +165,18 @@ public class SheetImportService {
             return result(row, Outcome.REPEATED_IN_FILE, "Repetida más arriba en la hoja", null, null, false, null);
         }
         CategoryHint hint = hint(row);
-        ResultadoRegistro r = offers.registrar(entry, new OfertaRepositorio.DatosEnvio(channel(row.url()).name(), null,
+        ResultadoRegistro r = offers.registrar(userId, entry, new OfertaRepositorio.DatosEnvio(channel(row.url()).name(), null,
                 null, publishedDate(row.comments()), true), hint);
         if (r.resultado() == ResultadoRegistro.Tipo.EXCLUIDA) {
             return result(row, Outcome.EXCLUDED, readable(r.motivos()), null, null, false, null);
         }
         // Analysed again only to show category, language and score in the report (nothing is saved by this).
-        OfertaAnalizada a = analyzer.analizar(entry, hint).oferta().orElseThrow();
+        OfertaAnalizada a = analyzer.analizar(userId, entry, hint).oferta().orElseThrow();
         EstadoOferta target = targetState(row.state());
-        EstadoOferta current = imports.state(r.id());
+        EstadoOferta current = imports.state(userId, r.id());
         boolean applies = target != null && waitingForReview(current) && current != target;
         if (applies) {
-            offers.cambiarEstado(r.id(), target, "Estado copiado de tu hoja: " + row.state()
+            offers.cambiarEstado(userId, r.id(), target, "Estado copiado de tu hoja: " + row.state()
                     + (row.date().isBlank() ? "" : " (fecha en la hoja: " + row.date() + ")"),
                     target == EstadoOferta.DESCARTADA ? "Descartada en tu hoja" : null);
         }

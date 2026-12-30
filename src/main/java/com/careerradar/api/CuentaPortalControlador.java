@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.careerradar.auth.UsuarioActual;
 import com.careerradar.persistencia.CuentaPortal;
 import com.careerradar.servicio.CuentaPortalServicio;
 
@@ -23,30 +24,32 @@ import jakarta.validation.Valid;
 public class CuentaPortalControlador {
 
     private final CuentaPortalServicio servicio;
+    private final UsuarioActual usuario;
 
-    public CuentaPortalControlador(CuentaPortalServicio servicio) {
+    public CuentaPortalControlador(CuentaPortalServicio servicio, UsuarioActual usuario) {
         this.servicio = servicio;
+        this.usuario = usuario;
     }
 
     @GetMapping
     public List<CuentaPortal> listar() {
-        return servicio.listar();
+        return servicio.listar(usuario.id());
     }
 
     @GetMapping("/{id}")
     public CuentaPortal buscar(@PathVariable int id) {
-        return servicio.buscar(id);
+        return servicio.buscar(usuario.id(), id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CuentaPortal crear(@Valid @RequestBody Peticiones.CuentaPortal p) {
-        return servicio.crear(datos(p));
+        return servicio.crear(usuario.id(), datos(p));
     }
 
     @PutMapping("/{id}")
     public CuentaPortal actualizar(@PathVariable int id, @Valid @RequestBody Peticiones.CuentaPortal p) {
-        return servicio.actualizar(id, datos(p));
+        return servicio.actualizar(usuario.id(), id, datos(p));
     }
 
     private static CuentaPortalServicio.Datos datos(Peticiones.CuentaPortal p) {

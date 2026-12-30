@@ -29,7 +29,7 @@ class SearchWithoutKeysTest extends PruebaApi {
         assertThat(s.found()).isZero();
         assertThat(s.failedSources()).isZero();
         assertThat(jdbc.queryForList("SELECT DISTINCT last_status FROM job_sources WHERE active", String.class)).containsExactly("NO_KEY");
-        assertThat(runner.status().keysConfigured()).containsEntry(com.careerradar.search.SourceKind.ADZUNA, false)
+        assertThat(runner.status(1).keysConfigured()).containsEntry(com.careerradar.search.SourceKind.ADZUNA, false)
                 .containsEntry(com.careerradar.search.SourceKind.INFOJOBS, false);
     }
 }

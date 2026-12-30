@@ -70,7 +70,7 @@ class ApiConfiguracionTest extends PruebaApi {
         void unaCuentaPorPortalYSinBorrado() throws Exception {
             postJson("/api/cuentas-portales", INFOJOBS).andExpect(status().isCreated());
             postJson("/api/cuentas-portales", INFOJOBS).andExpect(status().isConflict());
-            mvc.perform(delete("/api/cuentas-portales/1")).andExpect(status().isMethodNotAllowed());
+            comoAdmin(delete("/api/cuentas-portales/1")).andExpect(status().isMethodNotAllowed());
             putJson("/api/cuentas-portales/999", INFOJOBS).andExpect(status().isNotFound());
         }
     }
@@ -113,7 +113,7 @@ class ApiConfiguracionTest extends PruebaApi {
             postJson("/api/dominios-bloqueados", "{\"dominio\": \"www.jobleads.com\"}").andExpect(status().isConflict());
             postJson("/api/dominios-bloqueados", "{\"dominio\": \"esto no es un dominio\"}").andExpect(status().isBadRequest());
             patchJson("/api/dominios-bloqueados/999", "{\"activo\": false}").andExpect(status().isNotFound());
-            mvc.perform(delete("/api/dominios-bloqueados/1")).andExpect(status().isMethodNotAllowed());
+            comoAdmin(delete("/api/dominios-bloqueados/1")).andExpect(status().isMethodNotAllowed());
         }
     }
 
@@ -142,8 +142,8 @@ class ApiConfiguracionTest extends PruebaApi {
 
         @Test
         void conSusCvsSeActivaYEmpiezaAProcesar() throws Exception {
-            Files.writeString(Path.of(CARPETA_CVS, "CV_CallCenter_ES.pdf"), "%PDF-1.7 prueba");
-            Files.writeString(Path.of(CARPETA_CVS, "CV_CallCenter_EN.pdf"), "%PDF-1.7 prueba");
+            Files.writeString(Path.of(CVS_ADMIN, "CV_CallCenter_ES.pdf"), "%PDF-1.7 prueba");
+            Files.writeString(Path.of(CVS_ADMIN, "CV_CallCenter_EN.pdf"), "%PDF-1.7 prueba");
 
             patchJson("/api/categorias/CALL_CENTER", "{\"activa\": true}")
                     .andExpect(status().isOk())

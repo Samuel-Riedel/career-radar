@@ -109,8 +109,8 @@ CREATE TABLE IF NOT EXISTS ofertas (
     cv_archivo             VARCHAR(50)   NOT NULL,
     modalidad              VARCHAR(25)   NOT NULL
         CONSTRAINT chk_ofertas_modalidad
-        CHECK (modalidad IN ('BARCELONA_PRESENCIAL', 'BARCELONA_HIBRIDO', 'REMOTO_ESPANA',
-                             'REMOTO_INTERNACIONAL', 'OTRA')),
+        CHECK (modalidad IN ('BARCELONA_PRESENCIAL', 'BARCELONA_HIBRIDO', 'CIUDAD_PRESENCIAL', 'CIUDAD_HIBRIDO',
+                             'REMOTO_ESPANA', 'REMOTO_INTERNACIONAL', 'OTRA')),
     ubicacion              VARCHAR(255),
     nivel                  VARCHAR(20)   NOT NULL DEFAULT 'NO_ESPECIFICADO'
         CONSTRAINT chk_ofertas_nivel
@@ -375,6 +375,71 @@ CREATE TRIGGER trg_importaciones_hoja_sin_truncate
     FOR EACH STATEMENT EXECUTE FUNCTION fn_bloquear_modificacion_historica();
 
 -- -----------------------------------------------------------------------------
+-- usuarios (Phase 6.1, 2026-12-29): who can sign in to the dashboard.
+-- Only hashes are stored: BCrypt for the password, SHA-256 for the API token.
+-- A user is never deleted, only deactivated (activo = FALSE).
+-- The first admin is created on the server with --crear-admin=<name> (see AdminCli).
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS usuarios (
+    id               SERIAL        PRIMARY KEY,
+    -- Lowercase, no spaces, no '/': safe as a folder name (Stage 2 keeps each user's CVs in cvs/<name>/).
+    nombre_usuario   VARCHAR(50)   NOT NULL UNIQUE
+        CONSTRAINT chk_usuarios_nombre_formato CHECK (nombre_usuario ~ '^[a-z0-9][a-z0-9._-]{1,49}$'),
+    nombre_visible   VARCHAR(100)  NOT NULL
+        CONSTRAINT chk_usuarios_nombre_visible CHECK (btrim(nombre_visible) <> ''),
+    -- Rejects plain text saved by mistake.
+    hash_contrasena  VARCHAR(100)  NOT NULL
+        CONSTRAINT chk_usuarios_hash_bcrypt CHECK (hash_contrasena ~ '^\$2[aby]\$\d{2}\$.{53}$'),
+    -- Rejects the token itself (cr_...) saved by mistake instead of its hash.
+    hash_token_api   CHAR(64)      UNIQUE
+        CONSTRAINT chk_usuarios_token_sha256 CHECK (hash_token_api ~ '^[0-9a-f]{64}$'),
+    token_creado_en  TIMESTAMP,
+    es_admin         BOOLEAN       NOT NULL DEFAULT FALSE,
+    activo           BOOLEAN       NOT NULL DEFAULT TRUE,
+    creado_en        TIMESTAMP     NOT NULL DEFAULT NOW(),
+    ultimo_acceso    TIMESTAMP
+);
+
+DROP TRIGGER IF EXISTS trg_usuarios_sin_borrado ON usuarios;
+CREATE TRIGGER trg_usuarios_sin_borrado
+    BEFORE DELETE ON usuarios
+    FOR EACH ROW EXECUTE FUNCTION fn_bloquear_modificacion_historica();
+
+DROP TRIGGER IF EXISTS trg_usuarios_sin_truncate ON usuarios;
+CREATE TRIGGER trg_usuarios_sin_truncate
+    BEFORE TRUNCATE ON usuarios
+    FOR EACH STATEMENT EXECUTE FUNCTION fn_bloquear_modificacion_historica();
+
+-- Whose data everything stored before there were users is: samuel or, without him, the first admin.
+-- NULL while there are no users.
+CREATE OR REPLACE FUNCTION fn_propietario_inicial()
+RETURNS INT
+LANGUAGE sql STABLE
+SET search_path = career_radar
+AS $$
+    SELECT coalesce(
+        (SELECT id FROM usuarios WHERE nombre_usuario = 'samuel'),
+        (SELECT id FROM usuarios WHERE es_admin ORDER BY id LIMIT 1));
+$$;
+
+-- -----------------------------------------------------------------------------
+-- categorias_usuario (Phase 6.5, 2026-12-29): which categories each user has turned on.
+-- categorias_config keeps the common data (names, CVs) and the initial state for new users.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS categorias_usuario (
+    usuario_id      INT          NOT NULL REFERENCES usuarios (id) ON DELETE RESTRICT,
+    codigo          VARCHAR(20)  NOT NULL REFERENCES categorias_config (codigo) ON DELETE RESTRICT,
+    activa          BOOLEAN      NOT NULL,
+    actualizado_en  TIMESTAMP    NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (usuario_id, codigo)
+);
+
+-- Users that already exist. ON CONFLICT: keeps what each one has chosen.
+INSERT INTO categorias_usuario (usuario_id, codigo, activa, actualizado_en)
+    SELECT u.id, c.codigo, c.activa, c.actualizado_en FROM usuarios u CROSS JOIN categorias_config c
+ON CONFLICT DO NOTHING;
+
+-- -----------------------------------------------------------------------------
 -- Fase 5: fuentes de la búsqueda automática (solo APIs públicas u oficiales).
 -- Una fila = una búsqueda (palabras clave + ubicación en Adzuna/Jooble) o el
 -- tablero público de una empresa (Greenhouse/Lever). Para dejar de usar una
@@ -400,78 +465,255 @@ ALTER TABLE job_sources DROP CONSTRAINT IF EXISTS job_sources_kind_check;
 ALTER TABLE job_sources ADD CONSTRAINT job_sources_kind_check
     CHECK (kind IN ('ADZUNA', 'JOOBLE', 'GREENHOUSE', 'LEVER', 'GETONBRD', 'INFOJOBS', 'ASHBY', 'FEINA_ACTIVA'));
 
-CREATE UNIQUE INDEX IF NOT EXISTS uq_job_sources
-    ON job_sources (kind, lower(btrim(target)), coalesce(lower(btrim(location)), ''));
+-- -----------------------------------------------------------------------------
+-- Each row belongs to one user (Phase 6.5, 2026-12-29).
+-- What already exists goes to fn_propietario_inicial() WITHOUT any UPDATE: ADD COLUMN with a constant
+-- DEFAULT only touches the catalog, so no row is rewritten and the immutability triggers never fire.
+-- The DEFAULT is then dropped: every new row has to say whose it is.
+-- historial_estados has no usuario_id: the owner is the one of its offer.
+-- -----------------------------------------------------------------------------
+DO $$
+DECLARE
+    tablas       CONSTANT TEXT[] := ARRAY['cuentas_portales', 'ofertas', 'importaciones_hoja', 'job_sources'];
+    propietario  CONSTANT INT := fn_propietario_inicial();
+    pendientes   TEXT[];
+    tabla        TEXT;
+    con_filas    BOOLEAN;
+BEGIN
+    SELECT coalesce(array_agg(t), '{}') INTO pendientes FROM unnest(tablas) AS t
+        WHERE NOT EXISTS (SELECT 1 FROM pg_attribute
+                          WHERE attrelid = t::regclass AND attname = 'usuario_id' AND NOT attisdropped);
 
-INSERT INTO job_sources (kind, target, location) VALUES
-    ('ADZUNA', 'java junior', 'Barcelona'),
-    ('ADZUNA', 'desarrollador java', 'Barcelona'),
-    ('ADZUNA', 'tecnico sistemas junior', 'Barcelona'),
-    ('ADZUNA', 'soporte informatico', 'Barcelona'),
-    ('ADZUNA', 'qa tester', 'Barcelona'),
-    ('ADZUNA', 'moderador contenido', 'Barcelona'),
-    ('ADZUNA', 'java junior teletrabajo', NULL),
-    ('JOOBLE', 'java junior', 'Barcelona'),
-    ('JOOBLE', 'tecnico sistemas junior', 'Barcelona'),
-    ('JOOBLE', 'qa tester junior', 'Barcelona'),
-    ('JOOBLE', 'moderador de contenido', 'Barcelona'),
-    ('JOOBLE', 'java junior remoto', 'España'),
-    ('GREENHOUSE', 'wallapop', NULL),
-    ('GREENHOUSE', 'typeform', NULL),
-    ('GREENHOUSE', 'newrelic', NULL),
-    ('GREENHOUSE', 'bitpanda', NULL),
-    ('LEVER', 'lodgify', NULL),
-    ('GETONBRD', 'java', NULL),
-    ('GETONBRD', 'qa', NULL),
-    ('GETONBRD', 'soporte', NULL),
-    ('INFOJOBS', 'java junior', 'barcelona'),
-    ('INFOJOBS', 'programador java', 'barcelona'),
-    ('INFOJOBS', 'tecnico soporte informatico', 'barcelona'),
-    ('INFOJOBS', 'java junior teletrabajo', NULL),
-    -- Searches in Catalan (2026-12-16). Not on Adzuna, to keep its small free quota.
-    ('JOOBLE', 'desenvolupador', 'Barcelona'),
-    ('JOOBLE', 'tecnic informatic', 'Barcelona'),
-    ('INFOJOBS', 'desenvolupador', 'barcelona'),
-    ('INFOJOBS', 'tecnic informatic', 'barcelona'),
-    -- Call center / customer service (2026-12-16, category turned on before its CV exists).
-    ('JOOBLE', 'atencion al cliente', 'Barcelona'),
-    ('INFOJOBS', 'atencion al cliente', 'barcelona'),
-    ('ASHBY', 'capchase', NULL),
-    ('FEINA_ACTIVA', 'informat', 'Barcelona'),
-    ('FEINA_ACTIVA', 'programador', 'Barcelona'),
-    ('FEINA_ACTIVA', 'desenvolupador', 'Barcelona'),
-    ('FEINA_ACTIVA', 'desarrollador', 'Barcelona'),
-    ('FEINA_ACTIVA', 'helpdesk', 'Barcelona'),
-    ('FEINA_ACTIVA', 'soporte', 'Barcelona'),
-    ('FEINA_ACTIVA', 'sistemes', 'Barcelona'),
-    ('FEINA_ACTIVA', 'web', 'Barcelona'),
-    ('FEINA_ACTIVA', 'qa', 'Barcelona'),
-    ('FEINA_ACTIVA', 'teleoperador', 'Barcelona'),
-    ('FEINA_ACTIVA', 'atencion cliente', 'Barcelona'),
-    ('FEINA_ACTIVA', 'atencio client', 'Barcelona'),
-    -- Administrative back office (2026-12-19). Not on Adzuna, to keep its small free quota.
-    ('JOOBLE', 'administrativo back office', 'Barcelona'),
-    ('INFOJOBS', 'back office', 'barcelona'),
-    ('INFOJOBS', 'auxiliar administrativo', 'barcelona'),
-    ('FEINA_ACTIVA', 'administratiu', 'Barcelona'),
-    ('FEINA_ACTIVA', 'administrativo', 'Barcelona'),
-    ('FEINA_ACTIVA', 'back office', 'Barcelona'),
-    -- OSINT / fraud on its own (2026-12-19).
-    ('JOOBLE', 'analista osint', 'España'),
-    ('JOOBLE', 'analista de fraude', 'Barcelona'),
-    ('INFOJOBS', 'analista de fraude', 'barcelona'),
-    -- Titles from the back office CV and jobs that fit it (2026-12-19).
-    ('JOOBLE', 'gestion de datos', 'Barcelona'),
-    ('JOOBLE', 'data entry', 'Barcelona'),
-    ('JOOBLE', 'calidad de datos', 'Barcelona'),
-    ('JOOBLE', 'back office ingles', 'Barcelona'),
-    ('JOOBLE', 'administrativo ingles', 'Barcelona'),
-    ('JOOBLE', 'tramitador', 'Barcelona'),
-    ('JOOBLE', 'content moderator', 'España'),
-    ('JOOBLE', 'data annotator', 'España'),
-    ('FEINA_ACTIVA', 'moderador', 'Barcelona'),
-    ('FEINA_ACTIVA', 'tramitador', 'Barcelona'),
-    ('FEINA_ACTIVA', 'data entry', 'Barcelona')
-ON CONFLICT DO NOTHING;
+    -- An older database with data but no users yet: nobody to give the rows to. All or nothing.
+    IF propietario IS NULL THEN
+        FOREACH tabla IN ARRAY pendientes LOOP
+            EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I)', tabla) INTO con_filas;
+            IF con_filas THEN
+                RAISE WARNING 'career-radar: usuario_id not added, there are rows but no admin yet. '
+                    'Create one with --crear-admin=<name> and apply schema.sql again.';
+                RETURN;
+            END IF;
+        END LOOP;
+    END IF;
+
+    FOREACH tabla IN ARRAY pendientes LOOP
+        EXECUTE format('ALTER TABLE %I ADD COLUMN usuario_id INT NOT NULL %s REFERENCES usuarios (id) ON DELETE RESTRICT',
+            tabla, CASE WHEN propietario IS NULL THEN '' ELSE 'DEFAULT ' || propietario END);
+    END LOOP;
+    -- Every time, not only after adding the column: going back to an older version sets a DEFAULT (see the manual).
+    FOREACH tabla IN ARRAY tablas LOOP
+        EXECUTE format('ALTER TABLE %I ALTER COLUMN usuario_id DROP DEFAULT', tabla);
+    END LOOP;
+
+    -- Uniqueness per user: two people can have the same offer, portal or search, each with their own row.
+    -- The new constraint is always created before the old one goes.
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'ofertas'::regclass AND conname = 'uq_ofertas_usuario_url') THEN
+        ALTER TABLE ofertas ADD CONSTRAINT uq_ofertas_usuario_url UNIQUE (usuario_id, url_oferta);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'ofertas'::regclass AND conname = 'uq_ofertas_usuario_hash') THEN
+        ALTER TABLE ofertas ADD CONSTRAINT uq_ofertas_usuario_hash UNIQUE (usuario_id, hash_dedup);
+    END IF;
+    ALTER TABLE ofertas DROP CONSTRAINT IF EXISTS ofertas_url_oferta_key;
+    ALTER TABLE ofertas DROP CONSTRAINT IF EXISTS uq_ofertas_hash_dedup;
+    CREATE INDEX IF NOT EXISTS idx_ofertas_usuario_estado_score
+        ON ofertas (usuario_id, estado, score_compatibilidad DESC);
+
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'cuentas_portales'::regclass AND conname = 'uq_cuentas_usuario_portal') THEN
+        ALTER TABLE cuentas_portales ADD CONSTRAINT uq_cuentas_usuario_portal UNIQUE (usuario_id, portal);
+    END IF;
+    ALTER TABLE cuentas_portales DROP CONSTRAINT IF EXISTS cuentas_portales_portal_key;
+
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_job_sources_usuario
+        ON job_sources (usuario_id, kind, lower(btrim(target)), coalesce(lower(btrim(location)), ''));
+    DROP INDEX IF EXISTS uq_job_sources;
+END;
+$$;
+
+-- Samuel's searches. They belong to the initial owner; any other user starts with none.
+CREATE OR REPLACE FUNCTION fn_sembrar_fuentes(p_usuario INT)
+RETURNS void
+LANGUAGE plpgsql
+SET search_path = career_radar
+AS $$
+BEGIN
+    -- Nobody to give them to, or an older database still waiting for its first admin (see the WARNING above).
+    IF p_usuario IS NULL OR NOT EXISTS (SELECT 1 FROM pg_attribute
+            WHERE attrelid = 'job_sources'::regclass AND attname = 'usuario_id' AND NOT attisdropped) THEN
+        RETURN;
+    END IF;
+    INSERT INTO job_sources (usuario_id, kind, target, location)
+    SELECT p_usuario, v.kind, v.target, v.location FROM (VALUES
+        ('ADZUNA', 'java junior', 'Barcelona'),
+        ('ADZUNA', 'desarrollador java', 'Barcelona'),
+        ('ADZUNA', 'tecnico sistemas junior', 'Barcelona'),
+        ('ADZUNA', 'soporte informatico', 'Barcelona'),
+        ('ADZUNA', 'qa tester', 'Barcelona'),
+        ('ADZUNA', 'moderador contenido', 'Barcelona'),
+        ('ADZUNA', 'java junior teletrabajo', NULL),
+        ('JOOBLE', 'java junior', 'Barcelona'),
+        ('JOOBLE', 'tecnico sistemas junior', 'Barcelona'),
+        ('JOOBLE', 'qa tester junior', 'Barcelona'),
+        ('JOOBLE', 'moderador de contenido', 'Barcelona'),
+        ('JOOBLE', 'java junior remoto', 'España'),
+        ('GREENHOUSE', 'wallapop', NULL),
+        ('GREENHOUSE', 'typeform', NULL),
+        ('GREENHOUSE', 'newrelic', NULL),
+        ('GREENHOUSE', 'bitpanda', NULL),
+        ('LEVER', 'lodgify', NULL),
+        ('GETONBRD', 'java', NULL),
+        ('GETONBRD', 'qa', NULL),
+        ('GETONBRD', 'soporte', NULL),
+        ('INFOJOBS', 'java junior', 'barcelona'),
+        ('INFOJOBS', 'programador java', 'barcelona'),
+        ('INFOJOBS', 'tecnico soporte informatico', 'barcelona'),
+        ('INFOJOBS', 'java junior teletrabajo', NULL),
+        -- Searches in Catalan (2026-12-16). Not on Adzuna, to keep its small free quota.
+        ('JOOBLE', 'desenvolupador', 'Barcelona'),
+        ('JOOBLE', 'tecnic informatic', 'Barcelona'),
+        ('INFOJOBS', 'desenvolupador', 'barcelona'),
+        ('INFOJOBS', 'tecnic informatic', 'barcelona'),
+        -- Call center / customer service (2026-12-16, category turned on before its CV exists).
+        ('JOOBLE', 'atencion al cliente', 'Barcelona'),
+        ('INFOJOBS', 'atencion al cliente', 'barcelona'),
+        ('ASHBY', 'capchase', NULL),
+        ('FEINA_ACTIVA', 'informat', 'Barcelona'),
+        ('FEINA_ACTIVA', 'programador', 'Barcelona'),
+        ('FEINA_ACTIVA', 'desenvolupador', 'Barcelona'),
+        ('FEINA_ACTIVA', 'desarrollador', 'Barcelona'),
+        ('FEINA_ACTIVA', 'helpdesk', 'Barcelona'),
+        ('FEINA_ACTIVA', 'soporte', 'Barcelona'),
+        ('FEINA_ACTIVA', 'sistemes', 'Barcelona'),
+        ('FEINA_ACTIVA', 'web', 'Barcelona'),
+        ('FEINA_ACTIVA', 'qa', 'Barcelona'),
+        ('FEINA_ACTIVA', 'teleoperador', 'Barcelona'),
+        ('FEINA_ACTIVA', 'atencion cliente', 'Barcelona'),
+        ('FEINA_ACTIVA', 'atencio client', 'Barcelona'),
+        -- Administrative back office (2026-12-19). Not on Adzuna, to keep its small free quota.
+        ('JOOBLE', 'administrativo back office', 'Barcelona'),
+        ('INFOJOBS', 'back office', 'barcelona'),
+        ('INFOJOBS', 'auxiliar administrativo', 'barcelona'),
+        ('FEINA_ACTIVA', 'administratiu', 'Barcelona'),
+        ('FEINA_ACTIVA', 'administrativo', 'Barcelona'),
+        ('FEINA_ACTIVA', 'back office', 'Barcelona'),
+        -- OSINT / fraud on its own (2026-12-19).
+        ('JOOBLE', 'analista osint', 'España'),
+        ('JOOBLE', 'analista de fraude', 'Barcelona'),
+        ('INFOJOBS', 'analista de fraude', 'barcelona'),
+        -- Titles from the back office CV and jobs that fit it (2026-12-19).
+        ('JOOBLE', 'gestion de datos', 'Barcelona'),
+        ('JOOBLE', 'data entry', 'Barcelona'),
+        ('JOOBLE', 'calidad de datos', 'Barcelona'),
+        ('JOOBLE', 'back office ingles', 'Barcelona'),
+        ('JOOBLE', 'administrativo ingles', 'Barcelona'),
+        ('JOOBLE', 'tramitador', 'Barcelona'),
+        ('JOOBLE', 'content moderator', 'España'),
+        ('JOOBLE', 'data annotator', 'España'),
+        ('FEINA_ACTIVA', 'moderador', 'Barcelona'),
+        ('FEINA_ACTIVA', 'tramitador', 'Barcelona'),
+        ('FEINA_ACTIVA', 'data entry', 'Barcelona')
+    ) AS v (kind, target, location)
+    ON CONFLICT DO NOTHING;
+END;
+$$;
+
+SELECT fn_sembrar_fuentes(fn_propietario_inicial());
+
+-- What a new user starts with: their own category switches and, only for the very first user, the searches above.
+-- -----------------------------------------------------------------------------
+-- CIUDAD_* (Phase 7.2, 2026-12-29): on-site or hybrid in the user's own city when it is not Barcelona.
+-- Widens the CHECK on databases created before it (idempotent; no row is changed).
+-- -----------------------------------------------------------------------------
+ALTER TABLE ofertas DROP CONSTRAINT IF EXISTS chk_ofertas_modalidad;
+ALTER TABLE ofertas ADD CONSTRAINT chk_ofertas_modalidad
+    CHECK (modalidad IN ('BARCELONA_PRESENCIAL', 'BARCELONA_HIBRIDO', 'CIUDAD_PRESENCIAL', 'CIUDAD_HIBRIDO',
+                         'REMOTO_ESPANA', 'REMOTO_INTERNACIONAL', 'OTRA'));
+
+-- -----------------------------------------------------------------------------
+-- Candidate profile (Phases 7.1 and 7.2, 2026-12-29): what each user can do and what they look for.
+-- The score uses the profile of the owner of the offer. Offers already saved are never scored again.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS perfiles_candidato (
+    usuario_id          INT           PRIMARY KEY REFERENCES usuarios (id) ON DELETE RESTRICT,
+    -- Gross yearly salary used as a guide, never to discard. NULL = the user has not said.
+    salario_referencia  NUMERIC(10,2) CONSTRAINT chk_perfiles_salario CHECK (salario_referencia > 0),
+    -- City where they can work on site or hybrid. NULL = not said (the location scores neutral).
+    ciudad              VARCHAR(100)  CONSTRAINT chk_perfiles_ciudad CHECK (ciudad = btrim(ciudad) AND ciudad <> ''),
+    -- Up to how many years of required experience suit them. NULL = not said (the level scores neutral).
+    anos_experiencia    SMALLINT      CONSTRAINT chk_perfiles_experiencia CHECK (anos_experiencia BETWEEN 0 AND 60),
+    -- Languages their CVs cover. NULL = not said. Catalan offers use the Spanish CV, so ES covers them too.
+    idiomas             TEXT[]        CONSTRAINT chk_perfiles_idiomas
+        CHECK (cardinality(idiomas) > 0 AND idiomas <@ ARRAY['ES', 'EN', 'CA']),
+    actualizado_en      TIMESTAMP     NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS habilidades_usuario (
+    usuario_id      INT          NOT NULL REFERENCES perfiles_candidato (usuario_id) ON DELETE RESTRICT,
+    nombre          VARCHAR(60)  NOT NULL CONSTRAINT chk_habilidades_nombre CHECK (nombre = btrim(nombre) AND nombre <> ''),
+    -- NULL = counts in every category; otherwise only in these.
+    solo_categorias TEXT[]       CONSTRAINT chk_habilidades_categorias CHECK (cardinality(solo_categorias) > 0),
+    PRIMARY KEY (usuario_id, nombre)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_habilidades_usuario_nombre ON habilidades_usuario (usuario_id, lower(nombre));
+
+-- Empty profile, or for the initial user the one that was fixed in the code until now, except the reference
+-- salary: that is personal and lives only in the database.
+-- Only when the user has no profile yet: applying this file again never brings back a skill they removed.
+CREATE OR REPLACE FUNCTION fn_inicializar_perfil(p_usuario INT, p_inicial BOOLEAN)
+RETURNS void
+LANGUAGE plpgsql
+SET search_path = career_radar
+AS $$
+BEGIN
+    INSERT INTO perfiles_candidato (usuario_id, ciudad, anos_experiencia, idiomas)
+        VALUES (p_usuario, CASE WHEN p_inicial THEN 'Barcelona' END,
+                CASE WHEN p_inicial THEN 2 END, CASE WHEN p_inicial THEN ARRAY['ES', 'EN'] END)
+    ON CONFLICT DO NOTHING;
+    IF FOUND AND p_inicial THEN
+        INSERT INTO habilidades_usuario (usuario_id, nombre, solo_categorias) VALUES
+            (p_usuario, 'Java',          NULL),
+            (p_usuario, 'SQL',           NULL),
+            (p_usuario, 'PostgreSQL',    NULL),
+            (p_usuario, 'Linux',         NULL),
+            (p_usuario, 'Docker',        NULL),
+            (p_usuario, 'Git',           NULL),
+            (p_usuario, 'Maven',         NULL),
+            (p_usuario, 'Python',        NULL),
+            (p_usuario, 'OSINT',         ARRAY['MOD_OPS']),
+            (p_usuario, 'Excel',         ARRAY['MOD_OPS', 'BACK_OFFICE']),
+            (p_usuario, 'Google Sheets', ARRAY['MOD_OPS', 'BACK_OFFICE']),
+            (p_usuario, 'Jira',          ARRAY['BACK_OFFICE']);
+    END IF;
+END;
+$$;
+
+DO $$
+BEGIN
+    PERFORM fn_inicializar_perfil(id, id IS NOT DISTINCT FROM fn_propietario_inicial()) FROM usuarios;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION fn_inicializar_usuario()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = career_radar
+AS $$
+BEGIN
+    INSERT INTO categorias_usuario (usuario_id, codigo, activa)
+        SELECT NEW.id, codigo, activa FROM categorias_config
+    ON CONFLICT DO NOTHING;
+    IF NOT EXISTS (SELECT 1 FROM usuarios WHERE id <> NEW.id) THEN
+        PERFORM fn_sembrar_fuentes(NEW.id);
+        PERFORM fn_inicializar_perfil(NEW.id, TRUE);
+    ELSE
+        PERFORM fn_inicializar_perfil(NEW.id, FALSE);
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_usuarios_inicializar ON usuarios;
+CREATE TRIGGER trg_usuarios_inicializar
+    AFTER INSERT ON usuarios
+    FOR EACH ROW EXECUTE FUNCTION fn_inicializar_usuario();
 
 COMMIT;

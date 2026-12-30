@@ -3,6 +3,7 @@ package com.careerradar.persistencia;
 import java.util.List;
 
 import com.careerradar.dominio.EstadoOferta;
+import com.careerradar.dominio.JobGroup;
 import com.careerradar.dominio.Modalidad;
 import com.careerradar.dominio.Nivel;
 import com.careerradar.dominio.Perfil;
@@ -20,14 +21,15 @@ import com.careerradar.dominio.Perfil;
  * @param text          words that must all appear in the title, company or portal (case and accents ignored); null = no text filter
  * @param sort          order of the list; null = highest score first
  * @param sheet         offers from Samuel's daily sheet: INCLUDE (default), EXCLUDE or ONLY; null = INCLUDE
+ * @param jobGroups     only offers whose title fits one of these kinds of job, whatever their category; null or empty = all
  */
 public record FiltroCola(List<EstadoOferta> estados, Perfil perfil, VentasEnFrio ventasEnFrio, int scoreMinimo, int limite,
-        List<Nivel> levels, List<Modalidad> modalities, String text, Sort sort, Sheet sheet) {
+        List<Nivel> levels, List<Modalidad> modalities, String text, Sort sort, Sheet sheet, List<JobGroup> jobGroups) {
 
     /** Without the sheet filter: offers from the sheet are shown. */
     public FiltroCola(List<EstadoOferta> estados, Perfil perfil, VentasEnFrio ventasEnFrio, int scoreMinimo, int limite,
             List<Nivel> levels, List<Modalidad> modalities, String text, Sort sort) {
-        this(estados, perfil, ventasEnFrio, scoreMinimo, limite, levels, modalities, text, sort, Sheet.INCLUDE);
+        this(estados, perfil, ventasEnFrio, scoreMinimo, limite, levels, modalities, text, sort, Sheet.INCLUDE, null);
     }
 
     /** Shorter form used by older callers: no work-mode or text filter, best score first. */

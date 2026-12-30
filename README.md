@@ -32,42 +32,59 @@ Stack: Java 21, Spring Boot 4, plain JDBC + PostgreSQL, and a framework-free HTM
   - conversion funnel and advance / hire rates by company and category;
   - portal account directory (it stores *where* a password is kept, never the password);
   - search sources: what each one found last time, switch on/off, add searches or company boards, run now;
-  - settings: active categories, blocked domains and CV status.
+  - settings: own password and API token, users (admins only), active categories, blocked domains and CV status.
+- **Several users** – each one has their own offers, states, analytics, portal accounts, searches, active categories
+  and CV folder, and never sees anyone else's. A search two users share is requested only once.
+- **Login** – every page, CV and API call needs a session or an API token. Passwords are stored as BCrypt hashes
+  and tokens as SHA-256 hashes; repeated failures are locked out for 15 minutes.
 
 ## Running it
 
 1. Copy `.env.example` to `.env` and fill in the PostgreSQL connection (an existing instance; the app uses its
    own `career_radar` schema). `.env` is git-ignored.
 2. Apply the schema once: `psql "$DATABASE_URL" -f db/schema.sql` (idempotent).
-3. Put the CV PDFs in `./cvs/` with the exact names listed in `CLAUDE.md` (they are git-ignored and never
+3. Put each user's CV PDFs in `./cvs/<username>/` with the exact names listed in `CLAUDE.md` (they are git-ignored and never
    committed).
 4. Optional: put free API keys in `.env` (`INFOJOBS_CLIENT_ID`, `INFOJOBS_CLIENT_SECRET`, `ADZUNA_APP_ID`,
    `ADZUNA_APP_KEY`, `JOOBLE_API_KEY`); sources
    without a key are skipped.
-5. `./mvnw spring-boot:run` and open `http://127.0.0.1:8095/`, or run it in Docker with
+5. Create the first admin. It asks for the password without showing it (never pass it as an argument):
+   `./mvnw -q package -DskipTests && java -jar target/career-radar-0.1.0-SNAPSHOT.jar --crear-admin=<name>`, or with
+   Docker, once the container is up: `docker exec -it career-radar java -jar /app/app.jar --crear-admin=<name>`.
+   `--cambiar-clave=<name>` resets a forgotten password.
+6. `./mvnw spring-boot:run` and open `http://127.0.0.1:8095/`, or run it in Docker with
    `docker compose up -d --build` (connects to an existing PostgreSQL container's network; see
    `docker-compose.yml`). Scheduled search runs only when `CAREER_RADAR_SEARCH_ENABLED=true`.
 
-The app listens on `127.0.0.1` only: there is no login yet.
+The app listens on `127.0.0.1` unless `CAREER_RADAR_HOST` says otherwise. It speaks plain HTTP: keep it on a private
+network, or put HTTPS in front and set `CAREER_RADAR_COOKIE_SECURE=true`.
 
 ## Development
 
 - `./mvnw test` – the whole suite runs against a temporary embedded PostgreSQL (no Docker, no real database).
 - Dashboard preview with **fake** data: `com.careerradar.demo.DemoServer` (test code) starts a throwaway
-  PostgreSQL, loads invented offers and serves the dashboard on `http://127.0.0.1:8096/`.
+  PostgreSQL, loads invented offers and serves the dashboard on `http://127.0.0.1:8096/` (it prints the demo user).
 
 ## API (short)
 
+Scripts send `Authorization: Bearer cr_...` (create the token in Configuración → Mi cuenta). The browser uses the
+session cookie and must send the `XSRF-TOKEN` cookie back as `X-XSRF-TOKEN` in every request that changes data.
+
 | Method | Path | What it does |
 |---|---|---|
+| GET | `/api/health` | Public: `UP` (200) or `DOWN` (503), for uptime monitors |
+| POST | `/api/auth/login`, `/api/auth/logout` | Sign in / out |
+| GET / POST | `/api/auth/me`, `/api/auth/cambiar-clave` | Own account; change own password |
+| POST / DELETE | `/api/auth/token` | Create or rotate (shown once) / revoke the API token |
+| GET/POST/PATCH | `/api/usuarios` | Users, admins only (deactivate, never delete) |
 | POST | `/api/ofertas` | Analyse and store an offer (201 created, 200 duplicate or excluded) |
 | GET | `/api/ofertas/cola` | Review queue (filters: state, category, cold sales, minimum score) |
 | GET | `/api/ofertas/{id}` | Offer detail with score breakdown and history |
 | PATCH | `/api/ofertas/{id}/estado` | Change state (recorded in the history) |
 | GET | `/api/analytics` | Dashboard figures |
-| GET | `/api/cvs`, `/api/cvs/{file}` | CV status; serve a CV as is |
+| GET | `/api/cvs`, `/api/cvs/{file}` | Status of your own CVs; serve one as is |
 | GET/POST/PUT | `/api/cuentas-portales` | Portal accounts (no passwords) |
-| GET/POST/PATCH | `/api/dominios-bloqueados` | Blocked domains |
+| GET/POST/PATCH | `/api/dominios-bloqueados` | Blocked domains (only admins change them) |
 | GET/PATCH | `/api/categorias` | Enable / disable categories |
 | GET/POST/PATCH | `/api/search/sources` | Search sources (keyword searches and company boards) |
 | GET / POST | `/api/search/status`, `/api/search/run` | Last run; start a run now (202, 409 if one is running) |

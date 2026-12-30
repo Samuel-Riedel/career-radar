@@ -4,7 +4,6 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
@@ -16,20 +15,23 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.careerradar.auth.UsuarioActual;
 import com.careerradar.servicio.NoEncontrado;
 
 /**
- * Serves the static CVs exactly as they are on disk (never generated or modified).
+ * Serves the signed-in user's static CVs exactly as they are on disk (never generated or modified).
  * Only the exact file names of {@link CvEstatico} are accepted: no paths, no other files.
  */
 @RestController
 public class CvController {
 
-    private final Path folder;
+    private final CarpetasCvs folders;
+    private final UsuarioActual currentUser;
     private final VerificadorCvs checker = new VerificadorCvs();
 
-    public CvController(@Value("${career-radar.cvs.dir}") String folder) {
-        this.folder = Path.of(folder);
+    public CvController(CarpetasCvs folders, UsuarioActual currentUser) {
+        this.folders = folders;
+        this.currentUser = currentUser;
     }
 
     public record CvStatus(String file, String profile, String language, boolean available, String problem) {
@@ -38,7 +40,7 @@ public class CvController {
     /** Which CVs are ready and which are missing, so the dashboard can warn about them. */
     @GetMapping("/api/cvs")
     public List<CvStatus> status() {
-        var result = checker.verificar(folder);
+        var result = checker.verificar(folders.de(currentUser.nombreUsuario()));
         return Arrays.stream(CvEstatico.values()).map(cv -> {
             var issue = result.incidencias().stream().filter(i -> i.cv() == cv).findFirst();
             return new CvStatus(cv.archivo(), cv.perfil().name(), cv.idioma().name(), issue.isEmpty(),
@@ -53,9 +55,10 @@ public class CvController {
                 .filter(c -> c.archivo().equals(file))
                 .findFirst()
                 .orElseThrow(() -> new NoEncontrado("No es uno de los CVs estáticos: " + file));
+        Path folder = folders.de(currentUser.nombreUsuario());
         boolean usable = checker.verificar(folder).cvsConProblema().stream().noneMatch(c -> c == cv);
         if (!usable) {
-            throw new NoEncontrado("El CV " + file + " no está en la carpeta de CVs (o no es un PDF válido)");
+            throw new NoEncontrado("El CV " + file + " no está en tu carpeta de CVs (o no es un PDF válido)");
         }
         ContentDisposition disposition = (download ? ContentDisposition.attachment() : ContentDisposition.inline())
                 .filename(cv.archivo())

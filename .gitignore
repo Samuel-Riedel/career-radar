@@ -35,3 +35,7 @@ hs_err_pid*
 
 # Daily job sheets uploaded by Samuel (personal data, never to GitHub)
 hojas/
+
+# Private notes and plans (the repository is public)
+CLAUDE.local.md
+TASKS-LOGIN.md

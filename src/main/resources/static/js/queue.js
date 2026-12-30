@@ -1,10 +1,10 @@
 // Review queue: filters, one card per offer, CV view/download, draft to copy and the state-change confirmation.
 import { api } from './api.js';
 import { el, clear, externalLink, toast, copyText, format, confirmDialog } from './dom.js';
-import { label, STATES, PROFILES } from './labels.js';
+import { label, STATES, PROFILES, JOB_GROUPS } from './labels.js';
 
 const DEFAULT_FILTERS = {
-  orden: 'SCORE_DESC', estado: 'DETECTADA,LISTA_PARA_REVISAR', perfil: '', nivel: '', modalidad: '',
+  orden: 'SCORE_DESC', estado: 'DETECTADA,LISTA_PARA_REVISAR', perfil: '', puesto: '', nivel: '', modalidad: '',
   ventasEnFrio: 'INCLUIR', hoja: 'INCLUDE', scoreMinimo: '0', texto: '', limite: '200',
 };
 const SORTS = [
@@ -76,6 +76,13 @@ function filterBar(root) {
   const select = (name, options, text) => el('label', {}, text,
     el('select', { on: { change: e => { filters[name] = e.target.value; reload(); } } },
       options.map(([value, optionText]) => el('option', { value, text: optionText, selected: filters[name] === value }))));
+  // Kinds of job by title, across categories; a family with several also has an "all of these" option.
+  const jobGroups = el('label', {}, 'Tipo de puesto',
+    el('select', { on: { change: e => { filters.puesto = e.target.value; reload(); } } },
+      el('option', { value: '', text: 'Todos', selected: filters.puesto === '' }),
+      JOB_GROUPS.map(([family, groups]) => el('optgroup', { attrs: { label: family } },
+        [...(groups.length > 1 ? [[groups.map(([value]) => value).join(','), `${family}: todos`]] : []), ...groups].map(([value, text]) =>
+          el('option', { value, text, selected: filters.puesto === value }))))));
   let typing;
   const search = el('input', { type: 'search', value: filters.texto, attrs: { placeholder: 'Título, empresa o portal', maxlength: 200, style: 'width:14rem' },
     on: { input: e => { clearTimeout(typing); typing = setTimeout(() => { filters.texto = e.target.value.trim(); reload(); }, 350); } } });
@@ -92,6 +99,7 @@ function filterBar(root) {
       ['RECHAZADA', 'Rechazadas por la empresa'],
       ['CADUCADA', 'Ya no existen'],
     ], 'Estado'),
+    jobGroups,
     select('perfil', [['', 'Todas'], ...PROFILES.map(p => [p, label(p)])], 'Categoría'),
     select('nivel', [
       ['', 'Todos'],
@@ -100,8 +108,8 @@ function filterBar(root) {
     ], 'Nivel'),
     select('modalidad', [
       ['', 'Todas'],
-      ['BARCELONA_PRESENCIAL,BARCELONA_HIBRIDO,REMOTO_ESPANA', 'Barcelona o remoto España'],
-      ['BARCELONA_PRESENCIAL,BARCELONA_HIBRIDO', 'Solo Barcelona'],
+      ['BARCELONA_PRESENCIAL,BARCELONA_HIBRIDO,CIUDAD_PRESENCIAL,CIUDAD_HIBRIDO,REMOTO_ESPANA', 'Mi ciudad o remoto España'],
+      ['BARCELONA_PRESENCIAL,BARCELONA_HIBRIDO,CIUDAD_PRESENCIAL,CIUDAD_HIBRIDO', 'Solo mi ciudad'],
       ['REMOTO_ESPANA,REMOTO_INTERNACIONAL', 'Solo remoto'],
       ['REMOTO_ESPANA', 'Remoto España'],
       ['REMOTO_INTERNACIONAL', 'Remoto internacional'],

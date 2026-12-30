@@ -126,8 +126,8 @@ class ApiOfertasTest extends PruebaApi {
         @Test
         void enlazaConUnaCuentaDePortal() throws Exception {
             jdbc.update("""
-                    INSERT INTO cuentas_portales (portal, usuario_email, metodo_acceso, url_login, referencia_gestor_claves)
-                    VALUES ('InfoJobs', 'yo@example.com', 'PASSWORD', 'https://www.infojobs.net/login', 'Bitwarden - InfoJobs')
+                    INSERT INTO cuentas_portales (usuario_id, portal, usuario_email, metodo_acceso, url_login, referencia_gestor_claves)
+                    VALUES (fn_propietario_inicial(), 'InfoJobs', 'yo@example.com', 'PASSWORD', 'https://www.infojobs.net/login', 'Bitwarden - InfoJobs')
                     """);
             int cuenta = jdbc.queryForObject("SELECT id FROM cuentas_portales", Integer.class);
             long id = crear(ofertaIdeal("https://x.com/1").replace("{", "{\"cuentaPortalId\": " + cuenta + ", "));
@@ -227,7 +227,7 @@ class ApiOfertasTest extends PruebaApi {
 
         private java.util.List<Long> ids(String query) throws Exception {
             // get(URI) sends the query exactly as written (get(String) would encode the % signs a second time).
-            String body = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+            String body = comoAdmin(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
                     java.net.URI.create("/api/ofertas/cola" + query))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
             return com.jayway.jsonpath.JsonPath.<java.util.List<Number>>read(body, "$[*].id").stream().map(Number::longValue).toList();
         }
@@ -256,7 +256,7 @@ class ApiOfertasTest extends PruebaApi {
         void searchesTitleCompanyAndPortalIgnoringCaseAndAccents() throws Exception {
             assertThat(ids("?texto=nandu")).containsExactly(second);
             // As a parameter: the mock request would read non-ASCII characters in a raw query as ISO-8859-1.
-            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/ofertas/cola")
+            comoAdmin(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/ofertas/cola")
                             .param("texto", "COMPAÑÍA java"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$", hasSize(1)))
@@ -266,6 +266,30 @@ class ApiOfertasTest extends PruebaApi {
             // LIKE wildcards are plain characters, not "match anything".
             assertThat(ids("?texto=%25")).containsExactly(third);   // only the "100%" title, not every offer
             assertThat(ids("?texto=_")).isEmpty();
+        }
+
+        @Test
+        void filtersByKindOfJobAcrossCategories() throws Exception {
+            long trust = crear(oferta("https://x.com/t", "T", "Trust & Safety Analyst", "Investigations", "Barcelona"));
+            long content = crear(oferta("https://x.com/q", "Q", "Content Quality Analyst", "Content policies", "Barcelona"));
+            long fraud = crear(oferta("https://x.com/f", "F", "Analista de Fraude/Pagos", "Fraude", "Barcelona"));
+            long kyc = crear(oferta("https://x.com/k", "K", "KYC Analyst", "Data entry", "Barcelona"));
+            long intern = crear(oferta("https://x.com/p", "P", "Prácticas DAM", "Programación", "Barcelona"));
+            // The category does not matter, only the title.
+            jdbc.update("UPDATE ofertas SET perfil_asignado = 'BACK_OFFICE',"
+                    + " cv_archivo = replace(cv_archivo, 'ModOps', 'BackOffice') WHERE id = ?", kyc);
+
+            assertThat(ids("?puesto=TRUST_SAFETY")).containsExactly(trust);
+            assertThat(ids("?puesto=CONTENT")).containsExactly(content);
+            jdbc.update("UPDATE ofertas SET titulo_puesto = 'Business Intelligence Analyst' WHERE id = ?", third);
+            assertThat(ids("?puesto=TRUST_SAFETY")).containsExactly(trust);
+            assertThat(ids("?puesto=FRAUD")).containsExactly(fraud);
+            assertThat(ids("?puesto=KYC")).containsExactly(kyc);
+            assertThat(ids("?puesto=TRUST_SAFETY,CONTENT,FRAUD,KYC")).containsExactlyInAnyOrder(trust, content, fraud, kyc);
+            assertThat(ids("?puesto=JUNIOR_DEV")).contains(intern).doesNotContain(kyc);
+            assertThat(ids("?puesto=FRAUD&texto=pagos")).containsExactly(fraud);
+            assertThat(ids("")).hasSize(8);
+            getUrl("/api/ofertas/cola?puesto=ASTRONAUTA").andExpect(status().isBadRequest());
         }
 
         @Test
@@ -369,7 +393,7 @@ class ApiOfertasTest extends PruebaApi {
         @Test
         void noSePuedeBorrarNada() throws Exception {
             long id = crear(ofertaIdeal("https://x.com/1"));
-            mvc.perform(delete("/api/ofertas/" + id)).andExpect(status().isMethodNotAllowed());
+            comoAdmin(delete("/api/ofertas/" + id)).andExpect(status().isMethodNotAllowed());
             assertThat(contar("ofertas")).isEqualTo(1);
         }
 

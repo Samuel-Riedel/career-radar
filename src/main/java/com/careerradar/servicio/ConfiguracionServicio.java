@@ -13,7 +13,7 @@ import com.careerradar.persistencia.CategoriaRepositorio;
 import com.careerradar.persistencia.DominioBloqueado;
 import com.careerradar.persistencia.DominioBloqueadoRepositorio;
 
-/** Lista negra de dominios y categorías activas: lo que se configura desde el dashboard. */
+/** Lista negra de dominios (common to every user) y categorías activas (each user their own). */
 @Service
 public class ConfiguracionServicio {
 
@@ -62,8 +62,8 @@ public class ConfiguracionServicio {
 
     // ----------------------------------------------------------- categorías
 
-    public List<Categoria> categorias() {
-        return categorias.listar();
+    public List<Categoria> categorias(int usuarioId) {
+        return categorias.listar(usuarioId);
     }
 
     /**
@@ -71,7 +71,7 @@ public class ConfiguracionServicio {
      * found and scored, the dashboard warns "Faltan CVs de categorías activas" and each offer shows
      * "Falta el PDF". No application can be prepared until the PDF is added.
      */
-    public Categoria cambiarCategoria(Perfil codigo, boolean activa) {
-        return categorias.cambiarActiva(codigo, activa).orElseThrow(() -> new NoEncontrado("No existe la categoría " + codigo));
+    public Categoria cambiarCategoria(int usuarioId, Perfil codigo, boolean activa) {
+        return categorias.cambiarActiva(usuarioId, codigo, activa).orElseThrow(() -> new NoEncontrado("No existe la categoría " + codigo));
     }
 }

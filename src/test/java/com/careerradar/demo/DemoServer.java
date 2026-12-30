@@ -10,10 +10,15 @@ import java.nio.file.Path;
 import java.util.List;
 
 import org.springframework.boot.SpringApplication;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 import com.careerradar.CareerRadarApplication;
+import com.careerradar.auth.HashToken;
+import com.careerradar.auth.Usuario;
+import com.careerradar.auth.UsuarioRepositorio;
+import com.careerradar.auth.UsuarioServicio;
 
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 
@@ -35,15 +40,15 @@ public final class DemoServer {
                 .execute(Files.readString(Path.of("db/schema.sql")));
 
         Path cvs = Path.of("target/demo-cvs");
-        Files.createDirectories(cvs);
+        Files.createDirectories(cvs.resolve(DEMO_USER));
         for (String file : List.of("CV_Dev_ES.pdf", "CV_Dev_EN.pdf", "CV_IT_ES.pdf", "CV_IT_EN.pdf")) {
-            Files.write(cvs.resolve(file), placeholderPdf("DEMO - " + file + " - no es un CV real"));
+            Files.write(cvs.resolve(DEMO_USER).resolve(file), placeholderPdf("DEMO - " + file + " - no es un CV real"));
         }
 
         int port = Integer.parseInt(System.getenv().getOrDefault("DEMO_PORT", "8096"));
         // DEMO_HOST lets the preview listen on another private address.
         String host = System.getenv().getOrDefault("DEMO_HOST", "127.0.0.1");
-        SpringApplication.run(CareerRadarApplication.class,
+        ApplicationContext app = SpringApplication.run(CareerRadarApplication.class,
                 "--spring.datasource.url=" + url,
                 "--spring.datasource.username=postgres",
                 "--spring.datasource.password=postgres",
@@ -57,8 +62,23 @@ public final class DemoServer {
                 // shutting down
             }
         }));
+        token = createDemoUser(app);
         seed("http://" + host + ":" + port);
-        System.out.println("\n>>> Demo dashboard: http://" + host + ":" + port + "/  (Ctrl+C to stop)\n");
+        System.out.println("\n>>> Demo dashboard: http://" + host + ":" + port + "/  (Ctrl+C to stop)");
+        System.out.println(">>> User: " + DEMO_USER + "  Password: " + DEMO_PASSWORD
+                + "  (only exists in this temporary demo database)\n");
+    }
+
+    private static final String DEMO_USER = "demo";
+    private static final String DEMO_PASSWORD = "demo-local-1234";
+    /** API token of the demo user, for the calls that load the demo data. */
+    private static String token;
+
+    private static String createDemoUser(ApplicationContext app) {
+        Usuario demo = app.getBean(UsuarioServicio.class).crear(DEMO_USER, "Demo", DEMO_PASSWORD, true);
+        String newToken = HashToken.generar();
+        app.getBean(UsuarioRepositorio.class).guardarHashToken(demo.id(), HashToken.sha256Hex(newToken));
+        return newToken;
     }
 
     private static final HttpClient HTTP = HttpClient.newHttpClient();
@@ -66,6 +86,7 @@ public final class DemoServer {
     private static String call(String method, String url, String json) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                 .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + token)
                 .method(method, HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
                 .build();
         return HTTP.send(request, HttpResponse.BodyHandlers.ofString()).body();

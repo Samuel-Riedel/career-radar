@@ -64,7 +64,7 @@ public enum SourceKind {
 
     /**
      * Sources that are not limited to a place by their API list offers from everywhere, so
-     * they are kept only when the location is Barcelona, Spain or remote (see {@link LocationFilter}).
+     * they are kept only when the location is Barcelona, Spain, remote or the user's city (see {@link LocationFilter}).
      */
     public boolean filtersByLocation() {
         return !acceptsLocation();

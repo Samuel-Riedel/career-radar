@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.careerradar.auth.UsuarioActual;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -24,9 +26,11 @@ public class SheetController {
     static final int MAX_CONTENT = 5_000_000;
 
     private final SheetImportService service;
+    private final UsuarioActual usuario;
 
-    public SheetController(SheetImportService service) {
+    public SheetController(SheetImportService service, UsuarioActual usuario) {
         this.service = service;
+        this.usuario = usuario;
     }
 
     public record SheetFile(@NotBlank @Size(max = 255) String fileName, @NotBlank @Size(max = MAX_CONTENT) String content) {
@@ -34,16 +38,16 @@ public class SheetController {
 
     @PostMapping("/api/sheet/preview")
     public SheetImportService.Report preview(@Valid @RequestBody SheetFile file) {
-        return service.preview(file.fileName(), file.content());
+        return service.preview(usuario.id(), file.fileName(), file.content());
     }
 
     @PostMapping("/api/sheet/import")
     public SheetImportService.Report importSheet(@Valid @RequestBody SheetFile file) {
-        return service.importSheet(file.fileName(), file.content());
+        return service.importSheet(usuario.id(), file.fileName(), file.content());
     }
 
     @GetMapping("/api/sheet/imports")
     public List<SheetImportRepository.ImportSummary> history() {
-        return service.history();
+        return service.history(usuario.id());
     }
 }

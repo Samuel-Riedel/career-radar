@@ -21,7 +21,7 @@ import com.careerradar.dominio.TipoJornada;
  */
 public class ExtractorCondiciones {
 
-    public Condiciones extraer(OfertaEntrada oferta) {
+    public Condiciones extraer(OfertaEntrada oferta, PerfilCandidato candidato) {
         String titulo = Texto.palabras(oferta.titulo());
         String descripcion = Texto.palabras(oferta.descripcion());
         String todo = Texto.palabras(oferta.textoCompleto());
@@ -38,8 +38,20 @@ public class ExtractorCondiciones {
                 salario == null ? null : salario.max(),
                 salario != null,
                 salario == null ? null : salario.periodo(),
-                modalidad(Texto.palabras(oferta.ubicacion()), todo),
-                Tecnologias.detectar(todo));
+                modalidad(Texto.palabras(oferta.ubicacion()), todo, candidato.ciudadNormalizada()),
+                tecnologias(todo, candidato));
+    }
+
+    /** The ones of the catalogue plus the user's own skills, when the offer names them. */
+    private static List<String> tecnologias(String todo, PerfilCandidato candidato) {
+        List<String> encontradas = new ArrayList<>(Tecnologias.detectar(todo));
+        for (PerfilCandidato.Habilidad h : candidato.habilidades()) {
+            String frase = Texto.palabras(h.nombre()).strip();
+            if (h.propia() && !frase.isEmpty() && Texto.contiene(todo, frase)) {
+                encontradas.add(h.nombre());
+            }
+        }
+        return List.copyOf(encontradas);
     }
 
     // ---------------------------------------------------------------- nivel
@@ -334,9 +346,13 @@ public class ExtractorCondiciones {
 
     // ------------------------------------------------------------ modalidad
 
-    static Modalidad modalidad(String ubicacion, String todo) {
+    /** @param ciudad the user's city, normalised; "" if they have not said it: then no place is "their city" */
+    static Modalidad modalidad(String ubicacion, String todo, String ciudad) {
         boolean barcelona = Texto.contiene(ubicacion, "barcelona") || Texto.contiene(todo, "barcelona")
                 || Texto.contiene(todo, "bcn");
+        boolean esBarcelona = ciudad.equals("barcelona") || ciudad.equals("bcn");
+        boolean enSuCiudad = esBarcelona ? barcelona
+                : !ciudad.isEmpty() && (Texto.contiene(ubicacion, ciudad) || Texto.contiene(todo, ciudad));
         boolean espana = Texto.contiene(ubicacion, "espana") || Texto.contiene(todo, "espana")
                 || Texto.contiene(todo, "spain") || Texto.contiene(todo, "espanya")
                 || Texto.contiene(ubicacion, "catalunya") || Texto.contiene(ubicacion, "cataluna")
@@ -356,14 +372,17 @@ public class ExtractorCondiciones {
                 || Texto.contieneAfirmativo(todo, "teletreball") || Texto.contieneAfirmativo(todo, "en remot");
 
         if (hibrido) {
-            return barcelona ? Modalidad.BARCELONA_HIBRIDO : Modalidad.OTRA;
+            if (!enSuCiudad) {
+                return Modalidad.OTRA;
+            }
+            return esBarcelona ? Modalidad.BARCELONA_HIBRIDO : Modalidad.CIUDAD_HIBRIDO;
         }
         if (remoto) {
             // Remoto desde otro país (o sin país) también vale: no se descarta.
-            return (espana || barcelona) ? Modalidad.REMOTO_ESPANA : Modalidad.REMOTO_INTERNACIONAL;
+            return (espana || barcelona || enSuCiudad) ? Modalidad.REMOTO_ESPANA : Modalidad.REMOTO_INTERNACIONAL;
         }
-        if (barcelona) {
-            return Modalidad.BARCELONA_PRESENCIAL;
+        if (enSuCiudad) {
+            return esBarcelona ? Modalidad.BARCELONA_PRESENCIAL : Modalidad.CIUDAD_PRESENCIAL;
         }
         return Modalidad.OTRA;
     }

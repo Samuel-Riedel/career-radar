@@ -33,7 +33,14 @@ class ClasificadorYIdiomaTest {
             "Auxiliar administratiu | Tasques administratives i facturació | BACK_OFFICE",
             "Técnico/a de gestión de datos | Calidad de datos y verificación de datos | BACK_OFFICE",
             "Data Annotator | Data labeling for AI models | BACK_OFFICE",
-            "Tramitador/a de siniestros | Gestión de expedientes | BACK_OFFICE"})
+            "Tramitador/a de siniestros | Gestión de expedientes | BACK_OFFICE",
+            "KYC Analyst | Banking team in Barcelona | MOD_OPS",
+            "Analista KYC | Equipo de un banco | MOD_OPS",
+            "Content Quality Analyst | Join our team | BACK_OFFICE",
+            "Content Operations Specialist | Join our team | BACK_OFFICE",
+            "Technical Support Specialist | Join our team | IT",
+            "Soporte de aplicaciones | Equipo joven | IT",
+            "Prácticas DAM | Empresa en Barcelona | DEV"})
     void asignaElPerfil(String titulo, String descripcion, Perfil esperado) {
         assertThat(clasificador.clasificar(oferta(titulo, descripcion)).perfil()).contains(esperado);
     }
@@ -83,11 +90,6 @@ class ClasificadorYIdiomaTest {
         assertThat(idioma.detectar(oferta("Java Developer",
                 "We are looking for a developer to join our team. You will work with Java and SQL.")))
                 .isEqualTo(Idioma.EN);
-    }
-
-    @Test
-    void pythonIsInTheCandidateStack() {
-        assertThat(PerfilCandidato.isInCandidateStack("Python")).isTrue();
     }
 
     @Test

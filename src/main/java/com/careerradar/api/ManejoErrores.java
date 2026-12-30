@@ -1,13 +1,17 @@
 package com.careerradar.api;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import com.careerradar.servicio.Conflicto;
+import com.careerradar.servicio.CredencialesIncorrectas;
+import com.careerradar.servicio.DemasiadosIntentos;
 import com.careerradar.servicio.NoEncontrado;
 import com.careerradar.servicio.PeticionInvalida;
 
@@ -30,6 +34,18 @@ public class ManejoErrores extends ResponseEntityExceptionHandler {
     @ExceptionHandler(PeticionInvalida.class)
     ProblemDetail invalida(PeticionInvalida e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    @ExceptionHandler(CredencialesIncorrectas.class)
+    ProblemDetail credenciales(CredencialesIncorrectas e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, e.getMessage());
+    }
+
+    @ExceptionHandler(DemasiadosIntentos.class)
+    ResponseEntity<ProblemDetail> demasiadosIntentos(DemasiadosIntentos e) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.espera().toSeconds()))
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, e.getMessage()));
     }
 
     @ExceptionHandler(ConstraintViolationException.class)

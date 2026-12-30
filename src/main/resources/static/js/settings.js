@@ -1,16 +1,19 @@
-// Settings editable from the dashboard: active categories, blocked domains and CV status.
+// Settings editable from the dashboard: own account, users, active categories, blocked domains and CV status.
 import { api } from './api.js';
 import { el, clear, toast, format } from './dom.js';
-import { label } from './labels.js';
+import { myAccountPanel, usersPanel } from './users.js';
 
 export async function renderSettings(root, onChange) {
   clear(root).append(el('p', { className: 'muted', text: 'Cargando…' }));
   try {
-    const [categories, domains, cvs] = await Promise.all([api.categories(), api.domains(), api.cvs()]);
+    const [me, categories, domains, cvs] = await Promise.all([api.me(), api.categories(), api.domains(), api.cvs()]);
+    const users = me.esAdmin ? await api.users() : null;
     clear(root).append(el('div', { className: 'grid grid-2' },
       categoriesPanel(categories, root, onChange),
-      cvPanel(cvs),
-      domainsPanel(domains, root, onChange)));
+      cvPanel(cvs, me),
+      myAccountPanel(me),
+      domainsPanel(domains, root, onChange, me.esAdmin),
+      users && usersPanel(users, me, () => renderSettings(root, onChange))));
   } catch (e) {
     clear(root).append(el('div', { className: 'panel empty', text: `No se pudo cargar la configuración: ${e.message}` }));
   }
@@ -19,7 +22,7 @@ export async function renderSettings(root, onChange) {
 function categoriesPanel(categories, root, onChange) {
   return el('section', { className: 'panel' },
     el('h3', { text: 'Categorías activas' }),
-    el('p', { className: 'small muted', text: 'Solo se procesan y se muestran las categorías activas. Para activar una, sus dos CVs tienen que estar en ./cvs/.' }),
+    el('p', { className: 'small muted', text: 'Solo se procesan y se muestran las categorías activas. Para activar una, sus dos CVs tienen que estar en tu carpeta de CVs.' }),
     el('ul', { className: 'stack', attrs: { style: 'list-style:none;padding:0;gap:.6rem' } }, categories.map(c => {
       const box = el('input', { type: 'checkbox', checked: c.activa, attrs: { 'aria-label': `Activar ${c.nombreVisible}` } });
       box.addEventListener('change', async () => {
@@ -37,9 +40,9 @@ function categoriesPanel(categories, root, onChange) {
     })));
 }
 
-function cvPanel(cvs) {
+function cvPanel(cvs, me) {
   return el('section', { className: 'panel' },
-    el('h3', { text: 'CVs en ./cvs/' }),
+    el('h3', { text: `Tus CVs (./cvs/${me.nombreUsuario}/)` }),
     el('p', { className: 'small muted', text: 'Los PDFs se usan tal cual: el sistema nunca los genera ni los modifica.' }),
     el('ul', { attrs: { style: 'padding-left:1.1rem;margin:0' } }, cvs.map(c => el('li', {
       className: c.available ? 'status-ok' : 'status-missing',
@@ -47,11 +50,12 @@ function cvPanel(cvs) {
     }))));
 }
 
-function domainsPanel(domains, root, onChange) {
-  const input = el('input', { type: 'text', placeholder: 'ejemplo.com o una URL', required: true, maxLength: 300, attrs: { 'aria-label': 'Dominio' } });
-  const reason = el('input', { type: 'text', placeholder: 'Motivo (opcional)', maxLength: 500, attrs: { 'aria-label': 'Motivo' } });
+/** The list is common to all users: everyone sees it, only an admin edits it. */
+function domainsPanel(domains, root, onChange, canEdit) {
+  const input = el('input', { type: 'text', placeholder: 'ejemplo.com o una URL', required: true, maxLength: 300, disabled: !canEdit, attrs: { 'aria-label': 'Dominio' } });
+  const reason = el('input', { type: 'text', placeholder: 'Motivo (opcional)', maxLength: 500, disabled: !canEdit, attrs: { 'aria-label': 'Motivo' } });
   const form = el('form', { className: 'row', attrs: { style: 'margin-top:.75rem' } }, input, reason,
-    el('button', { className: 'btn btn-primary', type: 'submit', text: 'Bloquear dominio' }));
+    el('button', { className: 'btn btn-primary', type: 'submit', text: 'Bloquear dominio', disabled: !canEdit }));
   form.addEventListener('submit', async e => {
     e.preventDefault();
     try {
@@ -65,10 +69,11 @@ function domainsPanel(domains, root, onChange) {
   return el('section', { className: 'panel', attrs: { style: 'grid-column:1/-1' } },
     el('h3', { text: 'Dominios bloqueados' }),
     el('p', { className: 'small muted', text: 'Las ofertas de estos dominios (y sus subdominios) no se guardan. Para quitar uno, desactívalo.' }),
+    !canEdit && el('p', { className: 'small', text: 'Solo el administrador edita la lista común de dominios bloqueados.' }),
     el('div', { className: 'table-wrap' }, el('table', {},
       el('thead', {}, el('tr', {}, ['Dominio', 'Motivo', 'Desde', 'Activo'].map(t => el('th', { text: t, attrs: { scope: 'col' } })))),
       el('tbody', {}, domains.map(d => {
-        const box = el('input', { type: 'checkbox', checked: d.activo, attrs: { 'aria-label': `Bloquear ${d.dominio}` } });
+        const box = el('input', { type: 'checkbox', checked: d.activo, disabled: !canEdit, attrs: { 'aria-label': `Bloquear ${d.dominio}` } });
         box.addEventListener('change', async () => {
           try {
             await api.updateDomain(d.id, { activo: box.checked });

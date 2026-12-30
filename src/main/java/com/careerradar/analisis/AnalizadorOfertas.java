@@ -15,7 +15,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Pasos 2-5 del flujo: filtros → perfil + idioma + CV → condiciones → puntuación → estado inicial.
- * Solo se procesan las categorías activas (categorias_config).
+ * Solo se procesan las categorías activas (categorias_usuario) del usuario, y se puntúa con su perfil.
  * Las ventas en frío no se excluyen: se marcan con {@code esVentaEnFrio} para filtrarlas en el dashboard.
  * No guarda nada ni envía nada: solo analiza.
  */
@@ -24,15 +24,17 @@ public class AnalizadorOfertas {
 
     private final FiltroExclusion filtro;
     private final CategoriasActivas categorias;
+    private final PerfilesCandidato perfiles;
     private final ClasificadorPerfil clasificador = new ClasificadorPerfil();
     private final DetectorIdioma detectorIdioma = new DetectorIdioma();
     private final ExtractorCondiciones extractor = new ExtractorCondiciones();
     private final CalculadoraCompatibilidad calculadora = new CalculadoraCompatibilidad();
     private final JsonMapper json = JsonMapper.builder().build();
 
-    public AnalizadorOfertas(ListaNegraDominios listaNegra, CategoriasActivas categorias) {
+    public AnalizadorOfertas(ListaNegraDominios listaNegra, CategoriasActivas categorias, PerfilesCandidato perfiles) {
         this.filtro = new FiltroExclusion(listaNegra);
         this.categorias = categorias;
+        this.perfiles = perfiles;
     }
 
     /**
@@ -44,11 +46,8 @@ public class AnalizadorOfertas {
     public record CategoryHint(Perfil category, boolean forced) {
     }
 
-    public ResultadoAnalisis analizar(OfertaEntrada entrada) {
-        return analizar(entrada, null);
-    }
-
-    public ResultadoAnalisis analizar(OfertaEntrada entrada, CategoryHint hint) {
+    /** @param hint suggested category, or null */
+    public ResultadoAnalisis analizar(int usuarioId, OfertaEntrada entrada, CategoryHint hint) {
         List<String> motivos = new ArrayList<>();
         FiltroExclusion.Resultado filtrado = filtro.evaluar(entrada);
         filtrado.motivos().forEach(m -> motivos.add(m.categoria() + ": " + m.detalle()));
@@ -59,7 +58,7 @@ public class AnalizadorOfertas {
         }
         if (clasificacion.perfil().isEmpty()) {
             motivos.add("SIN_PERFIL: no encaja con ninguna categoría");
-        } else if (!categorias.activas().contains(clasificacion.perfil().get())) {
+        } else if (!categorias.activas(usuarioId).contains(clasificacion.perfil().get())) {
             motivos.add("CATEGORIA_INACTIVA: " + clasificacion.perfil().get());
         }
         if (!motivos.isEmpty()) {
@@ -69,8 +68,9 @@ public class AnalizadorOfertas {
         Perfil perfil = clasificacion.perfil().get();
         Idioma idioma = detectorIdioma.detectar(entrada);
         CvEstatico cv = CvEstatico.para(perfil, idioma);
-        Condiciones c = extractor.extraer(entrada);
-        DesgloseScore desglose = calculadora.calcular(perfil, clasificacion, c);
+        PerfilCandidato candidato = perfiles.de(usuarioId);
+        Condiciones c = extractor.extraer(entrada, candidato);
+        DesgloseScore desglose = calculadora.calcular(candidato, perfil, idioma, clasificacion, c);
         int score = desglose.total();
 
         // Solo llega aquí si pasó todos los filtros de exclusión.

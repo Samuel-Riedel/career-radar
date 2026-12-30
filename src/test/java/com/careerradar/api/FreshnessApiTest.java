@@ -21,10 +21,10 @@ class FreshnessApiTest extends PruebaApi {
 
     private void offer(String url, String company, boolean fromSheet, String detectedAt) {
         jdbc.update("""
-                INSERT INTO ofertas (url_oferta, portal_origen, canal_envio, empresa, titulo_puesto, perfil_asignado,
+                INSERT INTO ofertas (usuario_id, url_oferta, portal_origen, canal_envio, empresa, titulo_puesto, perfil_asignado,
                     idioma, cv_archivo, modalidad, score_compatibilidad, desglose_score, probabilidad_llamada,
                     importada_de_hoja, fecha_deteccion)
-                VALUES (?, 'Adzuna', 'PORTAL_INTERNO', ?, 'Backend Junior', 'DEV', 'ES', 'CV_Dev_ES.pdf',
+                VALUES (fn_propietario_inicial(), ?, 'Adzuna', 'PORTAL_INTERNO', ?, 'Backend Junior', 'DEV', 'ES', 'CV_Dev_ES.pdf',
                     'BARCELONA_HIBRIDO', 70, '{}'::jsonb, 'MEDIA', ?, NOW() - CAST(? AS interval))
                 """, url, company, fromSheet, detectedAt);
     }

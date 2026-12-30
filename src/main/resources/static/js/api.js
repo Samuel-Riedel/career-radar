@@ -1,12 +1,28 @@
 // Thin wrapper over the REST API. Errors carry the server's "detail" message (problem+json).
 
+const csrfToken = () => document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1];
+
+/** Keeps the # so the user comes back to the same tab after signing in. */
+export function goToLogin() {
+  location.replace(`/login.html${location.hash}`);
+}
+
 async function request(method, url, body) {
   const options = { method, headers: { Accept: 'application/json' } };
+  if (method !== 'GET') {
+    // Proof that the request comes from this page. Any answer from the server brings the cookie.
+    if (!csrfToken()) await fetch('/api/health');
+    options.headers['X-XSRF-TOKEN'] = csrfToken() ?? '';
+  }
   if (body !== undefined) {
     options.headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(body);
   }
   const response = await fetch(url, options);
+  if (response.status === 401) {
+    goToLogin();
+    return new Promise(() => {}); // the page is leaving: do not flash an error meanwhile
+  }
   const text = await response.text();
   const data = text ? JSON.parse(text) : null;
   if (!response.ok) {
@@ -17,6 +33,14 @@ async function request(method, url, body) {
 }
 
 export const api = {
+  me: () => request('GET', '/api/auth/me'),
+  logout: () => request('POST', '/api/auth/logout'),
+  changePassword: body => request('POST', '/api/auth/cambiar-clave', body),
+  createToken: () => request('POST', '/api/auth/token'),
+  revokeToken: () => request('DELETE', '/api/auth/token'),
+  users: () => request('GET', '/api/usuarios'),
+  createUser: body => request('POST', '/api/usuarios', body),
+  updateUser: (id, body) => request('PATCH', `/api/usuarios/${encodeURIComponent(id)}`, body),
   queue: params => request('GET', `/api/ofertas/cola?${new URLSearchParams(params)}`),
   offer: id => request('GET', `/api/ofertas/${encodeURIComponent(id)}`),
   changeState: (id, body) => request('PATCH', `/api/ofertas/${encodeURIComponent(id)}/estado`, body),

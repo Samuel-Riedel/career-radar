@@ -8,7 +8,7 @@ import org.springframework.stereotype.Repository;
 
 import com.careerradar.dominio.EstadoOferta;
 
-/** The copies of Samuel's imported sheets (insert-only table importaciones_hoja). */
+/** The copies of each user's imported sheets (insert-only table importaciones_hoja). */
 @Repository
 public class SheetImportRepository {
 
@@ -23,13 +23,14 @@ public class SheetImportRepository {
             int statesApplied, LocalDateTime importedAt) {
     }
 
-    long save(String fileName, String content, int rows, int newOffers, int duplicates, int discarded, int states) {
+    long save(int userId, String fileName, String content, int rows, int newOffers, int duplicates, int discarded, int states) {
         return jdbc.sql("""
-                INSERT INTO importaciones_hoja (nombre_archivo, contenido, filas, nuevas, duplicadas, descartadas,
+                INSERT INTO importaciones_hoja (usuario_id, nombre_archivo, contenido, filas, nuevas, duplicadas, descartadas,
                                                 estados_pasados)
-                VALUES (:name, :content, :rows, :newOffers, :duplicates, :discarded, :states)
+                VALUES (:user, :name, :content, :rows, :newOffers, :duplicates, :discarded, :states)
                 RETURNING id
                 """)
+                .param("user", userId)
                 .param("name", fileName)
                 .param("content", content)
                 .param("rows", rows)
@@ -41,19 +42,20 @@ public class SheetImportRepository {
                 .single();
     }
 
-    public List<ImportSummary> list() {
+    public List<ImportSummary> list(int userId) {
         return jdbc.sql("""
                 SELECT id, nombre_archivo, filas, nuevas, duplicadas, descartadas, estados_pasados, importado_en
-                FROM importaciones_hoja ORDER BY importado_en DESC, id DESC LIMIT 50
+                FROM importaciones_hoja WHERE usuario_id = :user ORDER BY importado_en DESC, id DESC LIMIT 50
                 """)
+                .param("user", userId)
                 .query((rs, n) -> new ImportSummary(rs.getLong("id"), rs.getString("nombre_archivo"), rs.getInt("filas"),
                         rs.getInt("nuevas"), rs.getInt("duplicadas"), rs.getInt("descartadas"),
                         rs.getInt("estados_pasados"), rs.getTimestamp("importado_en").toLocalDateTime()))
                 .list();
     }
 
-    EstadoOferta state(long offerId) {
-        return EstadoOferta.valueOf(jdbc.sql("SELECT estado FROM ofertas WHERE id = :id")
-                .param("id", offerId).query(String.class).single());
+    EstadoOferta state(int userId, long offerId) {
+        return EstadoOferta.valueOf(jdbc.sql("SELECT estado FROM ofertas WHERE id = :id AND usuario_id = :user")
+                .param("id", offerId).param("user", userId).query(String.class).single());
     }
 }

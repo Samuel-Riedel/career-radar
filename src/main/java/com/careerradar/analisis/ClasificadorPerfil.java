@@ -26,7 +26,7 @@ public class ClasificadorPerfil {
                     "desarrollador", "desarrolladora", "developer", "programador", "programadora", "programmer",
                     "software engineer", "ingeniero de software", "ingeniera de software", "backend", "back end",
                     "full stack", "fullstack", "java", "spring", "desenvolupador", "desenvolupadora",
-                    "programadors", "enginyer de software", "enginyera de software"),
+                    "programadors", "enginyer de software", "enginyera de software", "practicas dam"),
             Perfil.IT, List.of(
                     "tecnico de sistemas", "tecnica de sistemas", "tecnico informatico", "tecnica informatica",
                     "tecnico it", "tecnica it", "it support", "soporte it", "soporte tecnico", "soporte informatico",
@@ -35,13 +35,16 @@ public class ClasificadorPerfil {
                     "quality assurance", "test engineer", "tecnico de redes", "microinformatica", "devops",
                     "tecnic de sistemes", "tecnica de sistemes", "tecnic informatic", "tecnica informatica",
                     "tecnic it", "suport it", "suport tecnic", "suport informatic", "administrador de sistemes",
-                    "administradora de sistemes", "tecnic de xarxes", "informatic"),
+                    "administradora de sistemes", "tecnic de xarxes", "informatic",
+                    "technical support", "soporte de aplicaciones", "soporte aplicaciones", "application support"),
             // MOD_OPS is OSINT / fraud / trust & safety investigations since 2026-12-19.
             // Content moderation moved to BACK_OFFICE (Samuel's decision).
             Perfil.MOD_OPS, List.of(
                     "osint", "trust and safety", "trust safety", "fraud analyst", "analista de fraude",
                     "fraud specialist", "especialista en fraude", "safety analyst", "integrity analyst",
-                    "threat intelligence", "intelligence analyst", "analista de inteligencia", "analista de frau"),
+                    "threat intelligence", "intelligence analyst", "analista de inteligencia", "analista de frau",
+                    // Identity checks against fraud (2026-12-29).
+                    "kyc analyst", "analista kyc", "analista de kyc", "kyc specialist", "kycb analyst", "kyb analyst"),
             Perfil.CALL_CENTER, List.of(
                     "teleoperador", "teleoperadora", "call center", "callcenter", "contact center",
                     "atencion telefonica", "soporte telefonico", "atencion al cliente", "customer service",
@@ -61,7 +64,8 @@ public class ClasificadorPerfil {
                     "data quality", "data annotator", "data labeler", "data labeling", "anotador de datos",
                     "anotadora de datos", "etiquetador de datos", "etiquetadora de datos", "verificador de datos",
                     "verificadora de datos", "tramitador", "tramitadora", "gestor de casos", "gestora de casos",
-                    "case handler", "operations assistant", "gestio de dades"),
+                    "case handler", "operations assistant", "gestio de dades",
+                    "content quality", "content operations"),
             // EXPLORAR has no keywords: only Samuel's sheet puts an offer there.
             Perfil.EXPLORAR, List.of());
 

@@ -16,8 +16,8 @@ class CvApiTest extends PruebaApi {
 
     @Test
     void statusListsEveryCvAndWhatIsMissing() throws Exception {
-        Files.writeString(Path.of(CARPETA_CVS, "CV_Dev_ES.pdf"), "%PDF-1.7 test");
-        Files.writeString(Path.of(CARPETA_CVS, "CV_IT_ES.pdf"), "not a pdf");
+        Files.writeString(Path.of(CVS_ADMIN, "CV_Dev_ES.pdf"), "%PDF-1.7 test");
+        Files.writeString(Path.of(CVS_ADMIN, "CV_IT_ES.pdf"), "not a pdf");
         getUrl("/api/cvs")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(12)))
@@ -29,7 +29,7 @@ class CvApiTest extends PruebaApi {
     @Test
     void servesTheFileUnchangedInlineOrAsDownload() throws Exception {
         byte[] pdf = "%PDF-1.7 exact bytes".getBytes();
-        Files.write(Path.of(CARPETA_CVS, "CV_Dev_ES.pdf"), pdf);
+        Files.write(Path.of(CVS_ADMIN, "CV_Dev_ES.pdf"), pdf);
 
         getUrl("/api/cvs/CV_Dev_ES.pdf")
                 .andExpect(status().isOk())
@@ -43,9 +43,10 @@ class CvApiTest extends PruebaApi {
 
     @Test
     void onlyTheStaticCvNamesAreServed() throws Exception {
-        Files.writeString(Path.of(CARPETA_CVS, "otro.pdf"), "%PDF-1.7");
+        Files.writeString(Path.of(CVS_ADMIN, "otro.pdf"), "%PDF-1.7");
         getUrl("/api/cvs/otro.pdf").andExpect(status().isNotFound());
-        getUrl("/api/cvs/..%2Fpom.xml").andExpect(status().isNotFound());
+        // Spring Security rejects an encoded "/" before it reaches the controller.
+        getUrl("/api/cvs/..%2Fpom.xml").andExpect(status().isBadRequest());
         getUrl("/api/cvs/CV_Dev_EN.pdf").andExpect(status().isNotFound()); // allowed name but missing
     }
 }

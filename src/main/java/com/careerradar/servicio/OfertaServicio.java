@@ -40,34 +40,34 @@ public class OfertaServicio {
     }
 
     @Transactional
-    public ResultadoRegistro registrar(OfertaEntrada entrada, OfertaRepositorio.DatosEnvio envio) {
-        return registrar(entrada, envio, null);
+    public ResultadoRegistro registrar(int usuarioId, OfertaEntrada entrada, OfertaRepositorio.DatosEnvio envio) {
+        return registrar(usuarioId, entrada, envio, null);
     }
 
     /** Same, with a category suggested by Samuel's sheet (see {@link AnalizadorOfertas.CategoryHint}). */
     @Transactional
-    public ResultadoRegistro registrar(OfertaEntrada entrada, OfertaRepositorio.DatosEnvio envio,
+    public ResultadoRegistro registrar(int usuarioId, OfertaEntrada entrada, OfertaRepositorio.DatosEnvio envio,
             AnalizadorOfertas.CategoryHint hint) {
-        if (envio.cuentaPortalId() != null && !cuentas.existe(envio.cuentaPortalId())) {
+        if (envio.cuentaPortalId() != null && !cuentas.existe(usuarioId, envio.cuentaPortalId())) {
             throw new PeticionInvalida("No existe la cuenta de portal " + envio.cuentaPortalId());
         }
 
-        ResultadoAnalisis analisis = analizador.analizar(entrada, hint);
+        ResultadoAnalisis analisis = analizador.analizar(usuarioId, entrada, hint);
         if (analisis.excluida()) {
             return new ResultadoRegistro(ResultadoRegistro.Tipo.EXCLUIDA, null, null, null, null, analisis.motivosExclusion());
         }
         OfertaAnalizada a = analisis.oferta().orElseThrow();
 
-        Optional<Long> existente = ofertas.buscarDuplicado(a.urlNormalizada(), a.hashDedup());
+        Optional<Long> existente = ofertas.buscarDuplicado(usuarioId, a.urlNormalizada(), a.hashDedup());
         if (existente.isPresent()) {
             return duplicada(existente.get());
         }
-        Optional<Long> id = ofertas.insertar(a, envio);
+        Optional<Long> id = ofertas.insertar(usuarioId, a, envio);
         if (id.isEmpty()) {
             // Otra petición la guardó entre la búsqueda y el INSERT.
-            return duplicada(ofertas.buscarDuplicado(a.urlNormalizada(), a.hashDedup()).orElseThrow());
+            return duplicada(ofertas.buscarDuplicado(usuarioId, a.urlNormalizada(), a.hashDedup()).orElseThrow());
         }
-        historial.registrar(id.get(), null, a.estado(), (envio.fromSheet() ? "Importada de tu hoja" : "Alta automática")
+        historial.registrar(usuarioId, id.get(), null, a.estado(), (envio.fromSheet() ? "Importada de tu hoja" : "Alta automática")
                 + " con puntuación " + a.score());
         return new ResultadoRegistro(ResultadoRegistro.Tipo.CREADA, id.get(), a.estado().name(), a.score(),
                 a.esVentaEnFrio(), List.of());
@@ -78,19 +78,19 @@ public class OfertaServicio {
                 List.of("Ya registrada (misma URL o misma empresa + título + portal): no se modifica"));
     }
 
-    public List<OfertaResumen> cola(FiltroCola filtro) {
-        return ofertas.cola(filtro);
+    public List<OfertaResumen> cola(int usuarioId, FiltroCola filtro) {
+        return ofertas.cola(usuarioId, filtro);
     }
 
-    public OfertaDetalle detalle(long id) {
-        return ofertas.detalle(id, historial.deOferta(id))
+    public OfertaDetalle detalle(int usuarioId, long id) {
+        return ofertas.detalle(usuarioId, id, historial.deOferta(usuarioId, id))
                 .orElseThrow(() -> new NoEncontrado("No existe la oferta " + id));
     }
 
     /** Cambia el estado y deja la fila correspondiente en historial_estados, todo o nada. */
     @Transactional
-    public OfertaDetalle cambiarEstado(long id, EstadoOferta nuevo, String comentario, String motivoDescarte) {
-        var actual = ofertas.bloquearParaCambio(id).orElseThrow(() -> new NoEncontrado("No existe la oferta " + id));
+    public OfertaDetalle cambiarEstado(int usuarioId, long id, EstadoOferta nuevo, String comentario, String motivoDescarte) {
+        var actual = ofertas.bloquearParaCambio(usuarioId, id).orElseThrow(() -> new NoEncontrado("No existe la oferta " + id));
         if (actual.estado() == nuevo) {
             throw new Conflicto("La oferta " + id + " ya está en " + nuevo);
         }
@@ -101,8 +101,8 @@ public class OfertaServicio {
         if (motivoDescarte != null && nuevo != EstadoOferta.DESCARTADA && nuevo != EstadoOferta.RECHAZADA) {
             throw new PeticionInvalida("motivoDescarte solo se usa al pasar a DESCARTADA o RECHAZADA");
         }
-        ofertas.cambiarEstado(id, nuevo, motivoDescarte);
-        historial.registrar(id, actual.estado(), nuevo, comentario);
-        return detalle(id);
+        ofertas.cambiarEstado(usuarioId, id, nuevo, motivoDescarte);
+        historial.registrar(usuarioId, id, actual.estado(), nuevo, comentario);
+        return detalle(usuarioId, id);
     }
 }

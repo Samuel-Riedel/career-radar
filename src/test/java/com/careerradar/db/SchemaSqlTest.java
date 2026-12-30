@@ -9,6 +9,10 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -65,6 +69,11 @@ class SchemaSqlTest {
         }
     }
 
+    /** Creates the user "duena" when missing: every offer belongs to somebody. */
+    private static final String DUENA = "INSERT INTO usuarios (nombre_usuario, nombre_visible, hash_contrasena, es_admin) "
+            + "VALUES ('duena', 'Dueña', '$2a$12$" + "x".repeat(53) + "', TRUE) ON CONFLICT DO NOTHING;\n";
+    private static final String ID_DUENA = "(SELECT id FROM usuarios WHERE nombre_usuario = 'duena')";
+
     /** INSERT mínimo válido de una oferta (DEV/ES, score 75). */
     private static String oferta(String url, String empresa, String titulo) {
         return ofertaCon(url, empresa, titulo, "", "");
@@ -74,14 +83,14 @@ class SchemaSqlTest {
     private static String ofertaCon(String url, String empresa, String titulo, String columnas, String valores) {
         String cols = columnas.isEmpty() ? "" : ", " + columnas;
         String vals = valores.isEmpty() ? "" : ", " + valores;
-        return """
-            INSERT INTO ofertas (url_oferta, portal_origen, canal_envio, empresa, titulo_puesto,
+        return DUENA + """
+            INSERT INTO ofertas (usuario_id, url_oferta, portal_origen, canal_envio, empresa, titulo_puesto,
                 perfil_asignado, idioma, cv_archivo, modalidad, score_compatibilidad,
                 desglose_score, probabilidad_llamada%s)
-            VALUES ('%s', 'InfoJobs', 'PORTAL_INTERNO', '%s', '%s',
+            VALUES (%s, '%s', 'InfoJobs', 'PORTAL_INTERNO', '%s', '%s',
                 'DEV', 'ES', 'CV_Dev_ES.pdf', 'BARCELONA_HIBRIDO', 75,
                 '{"rol":25}', 'MEDIA'%s)
-            """.formatted(cols, url, empresa, titulo, vals);
+            """.formatted(cols, ID_DUENA, url, empresa, titulo, vals);
     }
 
     @Test
@@ -146,14 +155,14 @@ class SchemaSqlTest {
     void deduplicaPorUrl() throws Exception {
         sql(oferta("https://a/1", "Acme", "Backend Junior"));
         assertThatThrownBy(() -> sql(oferta("https://a/1", "Otra", "Otro")))
-                .hasMessageContaining("url_oferta");
+                .hasMessageContaining("uq_ofertas_usuario_url");
     }
 
     @Test
     void deduplicaPorHashNormalizado() throws Exception {
         sql(oferta("https://a/1", "Acme", "Backend Junior"));
         assertThatThrownBy(() -> sql(oferta("https://b/2", "  ACME ", "backend   junior")))
-                .hasMessageContaining("uq_ofertas_hash_dedup");
+                .hasMessageContaining("uq_ofertas_usuario_hash");
     }
 
     @Test
@@ -216,9 +225,10 @@ class SchemaSqlTest {
             rs.next();
             assertThat(rs.getLong(1)).isZero();
         }
+        sql(DUENA);
         assertThatThrownBy(() -> sql("""
-                INSERT INTO cuentas_portales (portal, usuario_email, metodo_acceso, url_login, referencia_gestor_claves)
-                VALUES ('InfoJobs', 'yo@example.com', 'CONTRASENA', 'https://x', 'Bitwarden - InfoJobs')
+                INSERT INTO cuentas_portales (usuario_id, portal, usuario_email, metodo_acceso, url_login, referencia_gestor_claves)
+                VALUES (fn_propietario_inicial(), 'InfoJobs', 'yo@example.com', 'CONTRASENA', 'https://x', 'Bitwarden - InfoJobs')
                 """)).hasMessageContaining("chk_cuentas_metodo_acceso");
     }
 
@@ -227,11 +237,12 @@ class SchemaSqlTest {
         String empresa = "  Ácme\tSoluciones  S.L. ";
         String titulo = "Desarrollador/a   BACKEND Junior";
         String portal = " InfoJobs";
+        sql(DUENA);
         try (var ps = con.prepareStatement("""
-                INSERT INTO ofertas (url_oferta, portal_origen, canal_envio, empresa, titulo_puesto,
+                INSERT INTO ofertas (usuario_id, url_oferta, portal_origen, canal_envio, empresa, titulo_puesto,
                     perfil_asignado, idioma, cv_archivo, modalidad, score_compatibilidad,
                     desglose_score, probabilidad_llamada)
-                VALUES ('https://a/1', ?, 'PORTAL_INTERNO', ?, ?, 'DEV', 'ES', 'CV_Dev_ES.pdf',
+                VALUES (fn_propietario_inicial(), 'https://a/1', ?, 'PORTAL_INTERNO', ?, ?, 'DEV', 'ES', 'CV_Dev_ES.pdf',
                     'BARCELONA_HIBRIDO', 75, '{}', 'MEDIA')
                 RETURNING hash_dedup
                 """)) {
@@ -317,5 +328,275 @@ class SchemaSqlTest {
         }
         assertThatThrownBy(() -> sql("UPDATE categorias_config SET cv_es_default = 'CV_Dev_ES.pdf' WHERE codigo = 'IT'"))
                 .hasMessageContaining("chk_categorias_cv");
+    }
+
+    /** Shape of a BCrypt hash (not a real password). */
+    private static final String BCRYPT = "$2a$12$" + "x".repeat(53);
+
+    private static String usuario(String nombre, String hash) {
+        return "INSERT INTO usuarios (nombre_usuario, nombre_visible, hash_contrasena) VALUES ('%s', 'Test', '%s')"
+                .formatted(nombre, hash);
+    }
+
+    @Test
+    void reapplyingTheSchemaKeepsTheUsers() throws Exception {
+        sql(usuario("samuel", BCRYPT));
+        sql("UPDATE usuarios SET es_admin = TRUE, activo = FALSE, nombre_visible = 'Editado'");
+        for (int i = 0; i < 2; i++) {
+            sql(schemaSql);
+            sql("SET search_path TO career_radar");
+        }
+        try (Statement st = con.createStatement(); ResultSet rs = st.executeQuery("SELECT * FROM usuarios")) {
+            rs.next();
+            assertThat(rs.getString("nombre_usuario")).isEqualTo("samuel");
+            assertThat(rs.getString("nombre_visible")).isEqualTo("Editado");
+            assertThat(rs.getString("hash_contrasena")).isEqualTo(BCRYPT);
+            assertThat(rs.getBoolean("es_admin")).isTrue();
+            assertThat(rs.getBoolean("activo")).isFalse();
+            assertThat(rs.next()).isFalse();
+        }
+    }
+
+    // ------------------------------------------------------------------ Phase 6.5: one owner per row
+
+    private static final List<String> TABLES_WITH_OWNER =
+            List.of("cuentas_portales", "ofertas", "importaciones_hoja", "job_sources");
+
+    /** Replaces the clean schema with the one production had before Phase 6.5. */
+    private void olderDatabase() throws Exception {
+        sql("DROP SCHEMA career_radar CASCADE");
+        sql(Files.readString(Path.of("src/test/resources/db/schema-before-multiuser.sql")));
+        sql("SET search_path TO career_radar");
+    }
+
+    private void migrate() throws Exception {
+        sql(schemaSql);
+        sql("SET search_path TO career_radar");
+    }
+
+    /** The same data as production: accounts, offers in several states, history and an imported sheet. */
+    private void oldData() throws SQLException {
+        sql("""
+                INSERT INTO cuentas_portales (portal, usuario_email, metodo_acceso, url_login, referencia_gestor_claves)
+                VALUES ('InfoJobs', 'yo@example.com', 'PASSWORD', 'https://x', 'Bitwarden - InfoJobs');
+                INSERT INTO ofertas (url_oferta, portal_origen, canal_envio, empresa, titulo_puesto, perfil_asignado,
+                    idioma, cv_archivo, modalidad, score_compatibilidad, desglose_score, probabilidad_llamada, cuenta_portal_id)
+                SELECT 'https://a/' || n, 'InfoJobs', 'PORTAL_INTERNO', 'Acme ' || n, 'Backend Junior', 'DEV', 'ES',
+                    'CV_Dev_ES.pdf', 'BARCELONA_HIBRIDO', 75, '{"rol":25}', 'MEDIA', (SELECT id FROM cuentas_portales)
+                FROM generate_series(1, 3) AS n;
+                UPDATE ofertas SET estado = 'APLICADA', fecha_aplicacion = NOW(), notas_usuario = 'nota' WHERE url_oferta = 'https://a/2';
+                INSERT INTO historial_estados (oferta_id, estado_nuevo) SELECT id, 'DETECTADA' FROM ofertas;
+                INSERT INTO historial_estados (oferta_id, estado_anterior, estado_nuevo)
+                    SELECT id, 'DETECTADA', 'APLICADA' FROM ofertas WHERE estado = 'APLICADA';
+                INSERT INTO importaciones_hoja (nombre_archivo, contenido, filas, nuevas, duplicadas, descartadas, estados_pasados)
+                    VALUES ('hoja.csv', 'a,b', 1, 1, 0, 0, 0);
+                UPDATE job_sources SET active = FALSE, last_status = 'OK', last_run_at = NOW() WHERE target = 'java junior';
+                UPDATE categorias_config SET activa = (codigo <> 'IT');
+                """);
+    }
+
+    private List<String> column(String query) throws SQLException {
+        try (Statement st = con.createStatement(); ResultSet rs = st.executeQuery(query)) {
+            List<String> values = new ArrayList<>();
+            while (rs.next()) {
+                values.add(rs.getString(1));
+            }
+            return values;
+        }
+    }
+
+    /** Every row with its physical position and version (ctid, xmin): an UPDATE would change them even with equal values. */
+    private List<String> rows(String table) throws SQLException {
+        return column("SELECT ctid || ' ' || xmin || ' ' || (to_jsonb(t) - 'usuario_id') FROM " + table + " t ORDER BY ctid");
+    }
+
+    private Map<String, List<String>> everyRow() throws SQLException {
+        Map<String, List<String>> all = new LinkedHashMap<>();
+        for (String t : List.of("cuentas_portales", "ofertas", "historial_estados", "importaciones_hoja", "job_sources",
+                "usuarios", "categorias_config", "dominios_bloqueados")) {
+            all.put(t, rows(t));
+            assertThat(all.get(t)).as(t).isNotEmpty();
+        }
+        return all;
+    }
+
+    @Test
+    void migratingGivesEveryOldRowToSamuelWithoutTouchingIt() throws Exception {
+        olderDatabase();
+        // Samuel is neither the first user nor the first admin: the name decides.
+        sql(usuario("otra", BCRYPT) + "; UPDATE usuarios SET es_admin = TRUE; " + usuario("samuel", BCRYPT));
+        oldData();
+        Map<String, List<String>> before = everyRow();
+
+        for (int i = 0; i < 2; i++) {
+            migrate();
+            assertThat(everyRow()).isEqualTo(before);
+            for (String t : TABLES_WITH_OWNER) {
+                assertThat(column("SELECT DISTINCT u.nombre_usuario FROM " + t + " t JOIN usuarios u ON u.id = t.usuario_id"))
+                        .as(t).containsExactly("samuel");
+            }
+        }
+        // The switches as they were (IT off, the rest on), for each user.
+        assertThat(column("SELECT u.nombre_usuario || ' ' || c.codigo FROM categorias_usuario c JOIN usuarios u ON u.id = c.usuario_id "
+                + "WHERE NOT c.activa ORDER BY 1")).containsExactly("otra IT", "samuel IT");
+        assertThat(contar("categorias_usuario")).isEqualTo(12);
+        // The immutability triggers are still there.
+        assertThatThrownBy(() -> sql("UPDATE importaciones_hoja SET filas = 9")).hasMessageContaining("no está permitido");
+        assertThatThrownBy(() -> sql("DELETE FROM ofertas")).hasMessageContaining("no está permitido");
+    }
+
+    @Test
+    void withoutSamuelTheOldRowsGoToTheFirstAdmin() throws Exception {
+        olderDatabase();
+        sql(usuario("ana", BCRYPT) + "; " + usuario("jefa", BCRYPT) + "; UPDATE usuarios SET es_admin = TRUE WHERE nombre_usuario = 'jefa'");
+        oldData();
+        migrate();
+        assertThat(column("SELECT DISTINCT u.nombre_usuario FROM ofertas o JOIN usuarios u ON u.id = o.usuario_id")).containsExactly("jefa");
+    }
+
+    /** Created with their owner from the start: they never had to be migrated. */
+    private static final String TABLES_BORN_WITH_OWNER = "'categorias_usuario', 'perfiles_candidato', 'habilidades_usuario'";
+
+    @Test
+    void anOlderDatabaseWithoutUsersWaitsForItsFirstAdmin() throws Exception {
+        olderDatabase();
+        sql("DROP TABLE usuarios"); // as it was before Phase 6.1
+        oldData();
+        migrate();
+        String owned = "SELECT table_name FROM information_schema.columns WHERE table_schema = 'career_radar' "
+                + "AND column_name = 'usuario_id' AND table_name NOT IN (" + TABLES_BORN_WITH_OWNER + ") ORDER BY 1";
+        assertThat(column(owned)).isEmpty();
+        assertThat(contar("ofertas")).isEqualTo(3);
+
+        sql(usuario("ana", BCRYPT) + "; UPDATE usuarios SET es_admin = TRUE");
+        migrate();
+        assertThat(column(owned)).containsExactlyInAnyOrderElementsOf(TABLES_WITH_OWNER);
+        assertThat(column("SELECT count(*) FROM ofertas WHERE usuario_id = fn_propietario_inicial()")).containsExactly("3");
+        assertThat(contar("job_sources")).isEqualTo(63);
+    }
+
+    @Test
+    void twoUsersCanHaveTheSameOfferPortalAndSearchButNotTwice() throws Exception {
+        sql(usuario("samuel", BCRYPT) + "; " + usuario("ana", BCRYPT));
+        String offer = oferta("https://a/1", "Acme", "Backend Junior").replace(DUENA, "");
+        String account = "INSERT INTO cuentas_portales (usuario_id, portal, usuario_email, metodo_acceso, url_login, "
+                + "referencia_gestor_claves) VALUES (" + ID_DUENA + ", 'InfoJobs', 'yo@example.com', 'PASSWORD', 'https://x', 'Bitwarden')";
+        String search = "INSERT INTO job_sources (usuario_id, kind, target, location) VALUES (" + ID_DUENA + ", 'JOOBLE', 'panadero', NULL)";
+        for (String user : List.of("samuel", "ana")) {
+            sql(offer.replace("'duena'", "'" + user + "'"));
+            sql(account.replace("'duena'", "'" + user + "'"));
+            sql(search.replace("'duena'", "'" + user + "'"));
+        }
+        assertThat(contar("ofertas")).isEqualTo(2);
+        assertThatThrownBy(() -> sql(offer.replace("'duena'", "'ana'"))).hasMessageContaining("uq_ofertas_usuario_url");
+        assertThatThrownBy(() -> sql(offer.replace("'duena'", "'ana'").replace("https://a/1", "https://b/2").replace("Acme", " ACME ")))
+                .hasMessageContaining("uq_ofertas_usuario_hash");
+        assertThatThrownBy(() -> sql(account.replace("'duena'", "'ana'"))).hasMessageContaining("uq_cuentas_usuario_portal");
+        assertThatThrownBy(() -> sql(search.replace("'duena'", "'ana'").replace("'panadero'", "' PANADERO '")))
+                .hasMessageContaining("uq_job_sources_usuario");
+    }
+
+    @Test
+    void everyNewRowMustSayWhoseItIs() throws Exception {
+        sql(usuario("samuel", BCRYPT));
+        sql("ALTER TABLE job_sources ALTER COLUMN usuario_id SET DEFAULT 1"); // left by a return to an older version
+        migrate();
+        assertThatThrownBy(() -> sql("INSERT INTO job_sources (kind, target) VALUES ('JOOBLE', 'x')")).hasMessageContaining("usuario_id");
+        assertThatThrownBy(() -> sql("INSERT INTO job_sources (usuario_id, kind, target) VALUES (999, 'JOOBLE', 'x')"))
+                .hasMessageContaining("job_sources_usuario_id_fkey");
+        assertThat(column("SELECT table_name FROM information_schema.columns WHERE table_schema = 'career_radar' "
+                + "AND column_name = 'usuario_id' AND is_nullable = 'NO' AND column_default IS NULL "
+                + "AND table_name NOT IN (" + TABLES_BORN_WITH_OWNER + ")"))
+                .containsExactlyInAnyOrderElementsOf(TABLES_WITH_OWNER);
+    }
+
+    @Test
+    void aNewUserGetsTheirOwnCategoriesAndOnlyTheFirstOneGetsTheSearches() throws Exception {
+        assertThat(contar("job_sources")).isZero();
+        sql(usuario("samuel", BCRYPT));
+        assertThat(contar("job_sources")).isEqualTo(63);
+        sql("UPDATE categorias_usuario SET activa = FALSE WHERE codigo = 'DEV'");
+        sql(usuario("ana", BCRYPT));
+        assertThat(contar("job_sources")).isEqualTo(63);
+        migrate(); // keeps what each one chose
+        assertThat(column("SELECT u.nombre_usuario || ' ' || c.codigo FROM categorias_usuario c JOIN usuarios u ON u.id = c.usuario_id "
+                + "WHERE NOT c.activa ORDER BY 1")).containsExactly("ana CALL_CENTER", "samuel CALL_CENTER", "samuel DEV");
+        assertThat(contar("job_sources")).isEqualTo(63);
+    }
+
+    private static final String SKILLS = "SELECT u.nombre_usuario || ' ' || h.nombre || coalesce(' ' || h.solo_categorias::text, '') "
+            + "FROM habilidades_usuario h JOIN usuarios u ON u.id = h.usuario_id ORDER BY h.nombre COLLATE \"C\"";
+    private static final String SALARIES = "SELECT u.nombre_usuario || ' ' || concat_ws(' ', p.salario_referencia, p.ciudad, p.anos_experiencia, p.idiomas) "
+            + "FROM perfiles_candidato p JOIN usuarios u ON u.id = p.usuario_id ORDER BY 1";
+
+    @Test
+    void migratingGivesSamuelTheProfileThatWasInTheCodeAndTheOthersAnEmptyOne() throws Exception {
+        olderDatabase();
+        sql(usuario("otra", BCRYPT) + "; UPDATE usuarios SET es_admin = TRUE; " + usuario("samuel", BCRYPT));
+        migrate();
+        assertThat(column(SALARIES)).containsExactly("otra ", "samuel Barcelona 2 {ES,EN}");
+        assertThat(column(SKILLS)).containsExactly("samuel Docker", "samuel Excel {MOD_OPS,BACK_OFFICE}", "samuel Git",
+                "samuel Google Sheets {MOD_OPS,BACK_OFFICE}", "samuel Java", "samuel Jira {BACK_OFFICE}", "samuel Linux",
+                "samuel Maven", "samuel OSINT {MOD_OPS}", "samuel PostgreSQL", "samuel Python", "samuel SQL");
+    }
+
+    @Test
+    void applyingTheSchemaAgainKeepsWhatEachUserChangedInTheirProfile() throws Exception {
+        sql(usuario("samuel", BCRYPT));
+        sql(usuario("ana", BCRYPT));
+        assertThat(column(SALARIES)).containsExactly("ana ", "samuel Barcelona 2 {ES,EN}");
+        sql("DELETE FROM habilidades_usuario WHERE nombre <> 'Java'");
+        sql("UPDATE perfiles_candidato SET salario_referencia = NULL, ciudad = 'Girona', idiomas = NULL");
+        migrate();
+        assertThat(column(SKILLS)).containsExactly("samuel Java");
+        assertThat(column(SALARIES)).containsExactly("ana Girona", "samuel Girona 2");
+        assertThatThrownBy(() -> sql("INSERT INTO habilidades_usuario SELECT id, 'JAVA', NULL FROM usuarios WHERE nombre_usuario = 'samuel'"))
+                .hasMessageContaining("uq_habilidades_usuario_nombre");
+    }
+
+    @Test
+    void theProfileRejectsImpossibleValues() throws Exception {
+        sql(usuario("samuel", BCRYPT));
+        for (String wrong : List.of("salario_referencia = 0", "anos_experiencia = -1", "anos_experiencia = 61", "ciudad = ' '",
+                "ciudad = 'Girona '", "idiomas = '{}'", "idiomas = '{FR}'")) {
+            assertThatThrownBy(() -> sql("UPDATE perfiles_candidato SET " + wrong)).as(wrong).hasMessageContaining("chk_perfiles_");
+        }
+    }
+
+    @Test
+    void anOlderDatabaseAcceptsOffersInAnyCityAfterMigrating() throws Exception {
+        olderDatabase();
+        sql(usuario("samuel", BCRYPT));
+        migrate();
+        sql(oferta("https://a/1", "Acme", "Backend").replace("BARCELONA_HIBRIDO", "CIUDAD_HIBRIDO"));
+        sql(oferta("https://a/2", "Acme", "Frontend"));
+        assertThat(column("SELECT modalidad FROM ofertas ORDER BY id")).containsExactly("CIUDAD_HIBRIDO", "BARCELONA_HIBRIDO");
+    }
+
+    @Test
+    void usuariosRejectsPlainTextSecrets() throws Exception {
+        for (String malo : new String[] {"una-clave-en-texto-plano", "", BCRYPT + "x", "$2a$12$corto"}) {
+            assertThatThrownBy(() -> sql(usuario("samuel", malo))).as(malo).hasMessageContaining("chk_usuarios_hash_bcrypt");
+        }
+        sql(usuario("samuel", BCRYPT));
+        assertThatThrownBy(() -> sql("UPDATE usuarios SET hash_token_api = 'cr_un-token-sin-hash'"))
+                .hasMessageContaining("chk_usuarios_token_sha256");
+    }
+
+    @Test
+    void usuariosRejectsInvalidNames() throws Exception {
+        for (String malo : new String[] {"Samuel", "../root", "a b", "a", "", ".oculto", "a/b", "josé"}) {
+            assertThatThrownBy(() -> sql(usuario(malo, BCRYPT))).as(malo).hasMessageContaining("chk_usuarios_nombre_formato");
+        }
+        sql(usuario("ana.b_c-1", BCRYPT));
+        assertThatThrownBy(() -> sql(usuario("ana.b_c-1", BCRYPT))).hasMessageContaining("usuarios_nombre_usuario_key");
+    }
+
+    @Test
+    void usersCannotBeDeleted() throws Exception {
+        sql(usuario("samuel", BCRYPT));
+        assertThatThrownBy(() -> sql("DELETE FROM usuarios")).hasMessageContaining("no está permitido");
+        assertThatThrownBy(() -> sql("TRUNCATE usuarios CASCADE")).hasMessageContaining("no está permitido");
+        assertThat(contar("usuarios")).isEqualTo(1);
     }
 }

@@ -21,13 +21,18 @@ class SearchUnitTest {
 
     @Test
     void companyBoardsKeepOnlyBarcelonaSpainOrRemote() {
-        assertThat(LocationFilter.relevant("Barcelona, Spain")).isTrue();
-        assertThat(LocationFilter.relevant("Remote - EMEA")).isTrue();
-        assertThat(LocationFilter.relevant("Madrid, España")).isTrue();
-        assertThat(LocationFilter.relevant("Cataluña")).isTrue();
-        assertThat(LocationFilter.relevant("New York, NY")).isFalse();
-        assertThat(LocationFilter.relevant("Lisbon")).isFalse();
-        assertThat(LocationFilter.relevant(null)).isFalse();
+        assertThat(LocationFilter.relevant("Barcelona, Spain", "barcelona")).isTrue();
+        assertThat(LocationFilter.relevant("Remote - EMEA", "barcelona")).isTrue();
+        assertThat(LocationFilter.relevant("Madrid, España", "barcelona")).isTrue();
+        assertThat(LocationFilter.relevant("Cataluña", "barcelona")).isTrue();
+        assertThat(LocationFilter.relevant("New York, NY", "barcelona")).isFalse();
+        assertThat(LocationFilter.relevant("Lisbon", "barcelona")).isFalse();
+        assertThat(LocationFilter.relevant(null, "barcelona")).isFalse();
+        // Boards often write the city without the country.
+        assertThat(LocationFilter.relevant("Las Palmas (office)", "las palmas")).isTrue();
+        assertThat(LocationFilter.relevant("Málaga", "malaga")).isTrue();
+        assertThat(LocationFilter.relevant("Málaga", "barcelona")).isFalse();
+        assertThat(LocationFilter.relevant("Lisbon", "")).isFalse();
     }
 
     @Test

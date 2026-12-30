@@ -43,7 +43,7 @@ class SearchApiTest extends PruebaApi {
     private void onlySources(String... rows) {
         jdbc.update("UPDATE job_sources SET active = FALSE");
         for (int i = 0; i < rows.length; i += 3) {
-            jdbc.update("INSERT INTO job_sources (kind, target, location) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+            jdbc.update("INSERT INTO job_sources (usuario_id, kind, target, location) VALUES (fn_propietario_inicial(), ?, ?, ?) ON CONFLICT DO NOTHING",
                     rows[i], rows[i + 1], rows[i + 2]);
             jdbc.update("UPDATE job_sources SET active = TRUE WHERE kind = ? AND target = ? AND location IS NOT DISTINCT FROM ?",
                     rows[i], rows[i + 1], rows[i + 2]);
@@ -259,14 +259,18 @@ class SearchApiTest extends PruebaApi {
         patchJson("/api/search/sources/99999", "{\"active\": false}").andExpect(status().isNotFound());
     }
 
+    private boolean running() {
+        return runner.status(1).running();
+    }
+
     @Test
     void manualRunStartsInTheBackground() throws Exception {
         onlySources("GREENHOUSE", "acme", null);
         postJson("/api/search/run", "").andExpect(status().isAccepted());
-        for (int i = 0; i < 100 && runner.status().running(); i++) {
+        for (int i = 0; i < 100 && running(); i++) {
             Thread.sleep(50);
         }
-        assertThat(runner.status().running()).isFalse();
+        assertThat(running()).isFalse();
         assertThat(contar("ofertas")).isEqualTo(1);
         getUrl("/api/search/status")
                 .andExpect(jsonPath("$.lastSummary.created").value(1))

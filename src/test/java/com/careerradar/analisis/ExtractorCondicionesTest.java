@@ -22,7 +22,7 @@ class ExtractorCondicionesTest {
     private final ExtractorCondiciones extractor = new ExtractorCondiciones();
 
     private Condiciones de(String titulo, String descripcion, String ubicacion) {
-        return extractor.extraer(oferta(titulo, descripcion, ubicacion));
+        return extractor.extraer(oferta(titulo, descripcion, ubicacion), Ofertas.PERFIL_INICIAL);
     }
 
     private Condiciones de(String descripcion) {

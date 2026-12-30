@@ -22,26 +22,26 @@ public class CuentaPortalServicio {
             String referenciaGestorClaves, String notas) {
     }
 
-    public List<CuentaPortal> listar() {
-        return cuentas.listar();
+    public List<CuentaPortal> listar(int usuarioId) {
+        return cuentas.listar(usuarioId);
     }
 
-    public CuentaPortal buscar(int id) {
-        return cuentas.buscar(id).orElseThrow(() -> new NoEncontrado("No existe la cuenta " + id));
+    public CuentaPortal buscar(int usuarioId, int id) {
+        return cuentas.buscar(usuarioId, id).orElseThrow(() -> new NoEncontrado("No existe la cuenta " + id));
     }
 
-    public CuentaPortal crear(Datos d) {
+    public CuentaPortal crear(int usuarioId, Datos d) {
         try {
-            return cuentas.crear(d.portal().strip(), d.usuarioEmail().strip(), d.metodoAcceso(), d.urlLogin().strip(),
+            return cuentas.crear(usuarioId, d.portal().strip(), d.usuarioEmail().strip(), d.metodoAcceso(), d.urlLogin().strip(),
                     d.referenciaGestorClaves().strip(), d.notas());
         } catch (DuplicateKeyException e) {
             throw new Conflicto("Ya hay una cuenta para el portal " + d.portal());
         }
     }
 
-    public CuentaPortal actualizar(int id, Datos d) {
+    public CuentaPortal actualizar(int usuarioId, int id, Datos d) {
         try {
-            return cuentas.actualizar(id, d.portal().strip(), d.usuarioEmail().strip(), d.metodoAcceso(),
+            return cuentas.actualizar(usuarioId, id, d.portal().strip(), d.usuarioEmail().strip(), d.metodoAcceso(),
                     d.urlLogin().strip(), d.referenciaGestorClaves().strip(), d.notas())
                     .orElseThrow(() -> new NoEncontrado("No existe la cuenta " + id));
         } catch (DuplicateKeyException e) {

@@ -5,6 +5,7 @@ const LABELS = {
   EXPLORAR: 'Por descubrir',
   ES: 'Español', EN: 'Inglés', CA: 'Catalán',
   BARCELONA_PRESENCIAL: 'Barcelona presencial', BARCELONA_HIBRIDO: 'Barcelona híbrido',
+  CIUDAD_PRESENCIAL: 'Presencial en tu ciudad', CIUDAD_HIBRIDO: 'Híbrido en tu ciudad',
   REMOTO_ESPANA: 'Remoto (España)', REMOTO_INTERNACIONAL: 'Remoto internacional', OTRA: 'Otra ubicación',
   JUNIOR: 'Junior', ENTRY_LEVEL: 'Sin experiencia', MID: 'Mid', SENIOR: 'Senior', NO_ESPECIFICADO: 'No especificado',
   COMPLETA: 'Completa', PARCIAL: 'Parcial', INTENSIVA: 'Intensiva', TURNOS: 'Turnos', NO_ESPECIFICADA: 'No especificada',
@@ -21,7 +22,7 @@ const LABELS = {
   DETECTED: 'Detectadas', APPLIED: 'Aplicadas', TEST_OR_INTERVIEW: 'Prueba técnica o entrevista', OFFER: 'Oferta recibida', HIRED: 'Contratado',
   ADZUNA: 'Adzuna', JOOBLE: 'Jooble', GREENHOUSE: 'Greenhouse (empresa)', LEVER: 'Lever (empresa)', GETONBRD: 'Get on Board', INFOJOBS: 'InfoJobs', ASHBY: 'Ashby (empresa)', FEINA_ACTIVA: 'Feina Activa (SOC)',
   OK: 'OK', ERROR: 'Error', BLOCKED: 'Bloqueada por el sitio', NO_KEY: 'Falta la clave',
-  rol: 'Rol y tareas', tecnologias: 'Tecnologías', nivel: 'Nivel y experiencia', condiciones: 'Contrato, jornada y salario', ubicacion: 'Ubicación e idioma',
+  rol: 'Rol y tareas', tecnologias: 'Tecnologías y habilidades', nivel: 'Nivel y experiencia', condiciones: 'Contrato, jornada y salario', ubicacion: 'Ubicación e idioma',
 };
 
 export const label = key => LABELS[key] ?? key ?? '—';
@@ -33,3 +34,10 @@ export const SOURCE_KINDS = ['INFOJOBS', 'FEINA_ACTIVA', 'ADZUNA', 'JOOBLE', 'GE
 /** Sources whose API takes a place; the others are filtered to Barcelona / Spain / remote. */
 export const KINDS_WITH_LOCATION = ['ADZUNA', 'JOOBLE', 'INFOJOBS', 'FEINA_ACTIVA'];
 export const ACCESS_METHODS = ['PASSWORD', 'GOOGLE_OAUTH', 'GITHUB_OAUTH', 'MAGIC_LINK'];
+/** Kinds of job for the queue filter (JobGroup in the backend), by family. */
+export const JOB_GROUPS = [
+  ['Contenido, fraude y KYC', [['TRUST_SAFETY', 'Trust & Safety / OSINT'], ['CONTENT', 'Contenido: calidad, operaciones y moderación'], ['FRAUD', 'Fraude'], ['KYC', 'KYC / prevención de blanqueo']]],
+  ['Soporte y QA', [['SUPPORT', 'Soporte técnico, helpdesk y aplicaciones'], ['QA', 'QA / Tester']]],
+  ['Oficina', [['OFFICE', 'Back office, administrativo y operations assistant']]],
+  ['Programación', [['BACKEND', 'Java / Backend'], ['JUNIOR_DEV', 'Prácticas DAM / Programador junior']]],
+];
