@@ -1,14 +1,16 @@
-// Settings editable from the dashboard: own account, users, active categories, blocked domains and CV status.
+// Settings editable from the dashboard: own profile and account, users, active categories, blocked domains and CV status.
 import { api } from './api.js';
 import { el, clear, toast, format } from './dom.js';
+import { profilePanel } from './profile.js';
 import { myAccountPanel, usersPanel } from './users.js';
 
 export async function renderSettings(root, onChange) {
   clear(root).append(el('p', { className: 'muted', text: 'Cargando…' }));
   try {
-    const [me, categories, domains, cvs] = await Promise.all([api.me(), api.categories(), api.domains(), api.cvs()]);
+    const [me, profile, categories, domains, cvs] = await Promise.all([api.me(), api.profile(), api.categories(), api.domains(), api.cvs()]);
     const users = me.esAdmin ? await api.users() : null;
     clear(root).append(el('div', { className: 'grid grid-2' },
+      profilePanel(profile, categories, onChange),
       categoriesPanel(categories, root, onChange),
       cvPanel(cvs, me),
       myAccountPanel(me),

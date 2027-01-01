@@ -20,7 +20,7 @@ class DashboardTest extends PruebaApi {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(html).contains("<meta charset=\"utf-8\">", "Cola de revisión", "Próximas features");
         for (String file : new String[] {"/css/app.css", "/js/main.js", "/js/api.js", "/js/dom.js", "/js/labels.js",
-                "/js/charts.js", "/js/queue.js", "/js/analytics.js", "/js/accounts.js", "/js/settings.js", "/js/search.js", "/js/sheet.js", "/js/freshness.js", "/js/users.js"}) {
+                "/js/charts.js", "/js/queue.js", "/js/analytics.js", "/js/market.js", "/js/accounts.js", "/js/settings.js", "/js/search.js", "/js/sheet.js", "/js/freshness.js", "/js/users.js", "/js/profile.js"}) {
             getUrl(file).andExpect(status().isOk());
         }
     }
@@ -49,6 +49,9 @@ class DashboardTest extends PruebaApi {
         assertThat(text("/js/api.js")).contains("X-XSRF-TOKEN", "/login.html");
         assertThat(text("/js/settings.js")).contains("myAccountPanel", "usersPanel",
                 "Solo el administrador edita la lista común de dominios bloqueados");
+        assertThat(text("/index.html")).contains("id=\"profile-warning\"");
+        assertThat(text("/js/main.js")).contains("Tu perfil está vacío", "Rellenar mi perfil");
+        assertThat(text("/js/profile.js")).contains("Mi perfil", "Guardar perfil", "no se recalculan");
         assertThat(text("/js/users.js")).contains("Mi cuenta", "Token de API (para Claude / scripts)", "no se volverá a mostrar", "Crear usuario");
     }
 

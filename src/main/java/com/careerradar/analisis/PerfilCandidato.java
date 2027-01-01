@@ -35,6 +35,11 @@ public record PerfilCandidato(BigDecimal salarioReferencia, String ciudad, Integ
             soloCategorias = Set.copyOf(soloCategorias);
         }
 
+        /** How the offers are searched for it: without case, accents or punctuation; "" if it has no letters or digits. */
+        public String clave() {
+            return Texto.palabras(nombre).strip();
+        }
+
         /** Not in the catalogue: only this user's offers are searched for it. */
         boolean propia() {
             return !Tecnologias.CATALOGO.containsKey(nombre);

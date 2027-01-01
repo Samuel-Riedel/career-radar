@@ -28,6 +28,8 @@ Stack: Java 21, Spring Boot 4, plain JDBC + PostgreSQL, and a framework-free HTM
   - review queue with the assigned CV (view / download), hours, contract, channel, draft to copy and a
     confirmed state change;
   - salary analytics (published vs hidden, averages, ranges), contracts and weekly hours;
+  - market: which kinds of job, tools, places and contracts the stored ads ask for, by period and category, with what
+    the ads leave out counted apart, and new offers per week;
   - junior radar, call probability and the most requested technologies (marked if they are in your stack);
   - conversion funnel and advance / hire rates by company and category;
   - portal account directory (it stores *where* a password is kept, never the password);
@@ -82,9 +84,11 @@ session cookie and must send the `XSRF-TOKEN` cookie back as `X-XSRF-TOKEN` in e
 | GET | `/api/ofertas/{id}` | Offer detail with score breakdown and history |
 | PATCH | `/api/ofertas/{id}/estado` | Change state (recorded in the history) |
 | GET | `/api/analytics` | Dashboard figures |
+| GET | `/api/market` | What the stored ads ask for (`period`, `category`) |
 | GET | `/api/cvs`, `/api/cvs/{file}` | Status of your own CVs; serve one as is |
 | GET/POST/PUT | `/api/cuentas-portales` | Portal accounts (no passwords) |
 | GET/POST/PATCH | `/api/dominios-bloqueados` | Blocked domains (only admins change them) |
+| GET / PUT | `/api/perfil` | Own candidate profile (the one offers are scored with) |
 | GET/PATCH | `/api/categorias` | Enable / disable categories |
 | GET/POST/PATCH | `/api/search/sources` | Search sources (keyword searches and company boards) |
 | GET / POST | `/api/search/status`, `/api/search/run` | Last run; start a run now (202, 409 if one is running) |

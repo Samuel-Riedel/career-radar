@@ -1,12 +1,21 @@
 package com.careerradar.api;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 import com.careerradar.dominio.CanalEnvio;
 import com.careerradar.dominio.EstadoOferta;
+import com.careerradar.dominio.Idioma;
 import com.careerradar.dominio.MetodoAcceso;
+import com.careerradar.dominio.Perfil;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -63,5 +72,21 @@ public final class Peticiones {
 
     /** PATCH /api/categorias/{codigo} */
     public record CambioCategoria(@NotNull Boolean activa) {
+    }
+
+    /**
+     * PUT /api/perfil: the whole profile. A null or blank field means "not said" (it scores neutral). The two
+     * lists are required, even if empty, so that an incomplete request never wipes the skills by accident.
+     */
+    public record CandidateProfile(
+            @DecimalMin("1") @Digits(integer = 8, fraction = 2) BigDecimal salarioReferencia,
+            @Size(max = 100) String ciudad,
+            @Min(0) @Max(60) Integer anosExperiencia,
+            @NotNull List<@NotNull Idioma> idiomas,
+            @NotNull @Size(max = 100) List<@NotNull @Valid Skill> habilidades) {
+    }
+
+    /** @param soloCategorias categories where it counts; null or empty = all of them */
+    public record Skill(@NotBlank @Size(max = 60) String nombre, List<@NotNull Perfil> soloCategorias) {
     }
 }

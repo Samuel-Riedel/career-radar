@@ -157,6 +157,10 @@ public class OfertaRepositorio {
     private static final String ACCENTED = "áéíóúàèìòùäëïöüâêîôûñçÁÉÍÓÚÀÈÌÒÙÄËÏÖÜÂÊÎÔÛÑÇ";
     private static final String PLAIN = "aeiouaeiouaeiouaeiouncAEIOUAEIOUAEIOUAEIOUNC";
 
+    /** SQL: the title of offer "o" as JobGroup patterns expect it (lower case, no accents, only words, a space on each side). */
+    public static final String TITLE_WORDS = "(' ' || regexp_replace(lower(translate(o.titulo_puesto, '" + ACCENTED + "', '" + PLAIN
+            + "')), '[^a-z0-9+#]+', ' ', 'g') || ' ')";
+
     /** Cola de revisión: solo categorías activas, en el orden pedido (por defecto, de mayor a menor puntuación). */
     public List<OfertaResumen> cola(int usuarioId, FiltroCola f) {
         StringBuilder sql = new StringBuilder("SELECT " + COLUMNAS_RESUMEN + """
@@ -194,11 +198,8 @@ public class OfertaRepositorio {
             }
         }
         if (f.jobGroups() != null && !f.jobGroups().isEmpty()) {
-            p.put("accented", ACCENTED);
-            p.put("plain", PLAIN);
             p.put("jobGroups", f.jobGroups().stream().map(g -> g.titlePattern).collect(java.util.stream.Collectors.joining("|")));
-            sql.append(" AND ' ' || regexp_replace(lower(translate(o.titulo_puesto, :accented, :plain)), '[^a-z0-9+#]+', ' ', 'g')"
-                    + " || ' ' ~ :jobGroups");
+            sql.append(" AND " + TITLE_WORDS + " ~ :jobGroups");
         }
         switch (f.sheet() == null ? FiltroCola.Sheet.INCLUDE : f.sheet()) {
             case EXCLUDE -> sql.append(" AND NOT o.importada_de_hoja");
